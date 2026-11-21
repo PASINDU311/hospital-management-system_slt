@@ -1872,3 +1872,122 @@
     background-color: #ffffff;
     color: #173b5e;
 }
+
+/* Fast Booking Patient Search Results */
+.fast-booking-patient-results {
+    margin-top: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+    background: #ffffff;
+    border: 1px solid #dce9ed;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(18, 59, 93, 0.08);
+}
+
+.fast-booking-patient-result {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-bottom: 1px solid #edf2f5;
+    cursor: pointer;
+}
+
+.fast-booking-patient-result:last-child {
+    border-bottom: none;
+}
+
+.fast-booking-patient-result:hover {
+    background: #f0fdfa;
+}
+
+.fast-booking-patient-result strong {
+    color: #173b5e;
+    font-size: 14px;
+}
+
+.fast-booking-patient-result span {
+    color: #0d9488;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.fast-booking-patient-results p {
+    margin: 0;
+    padding: 14px;
+    color: #64748b;
+    font-size: 13px;
+    display: none;
+}
+
+/* Appointment Confirmation Slip */
+.appointment-slip {
+    display: none;
+    max-width: 700px;
+    margin: 25px auto;
+    padding: 30px;
+    background: #ffffff;
+    border: 1px solid #dce5ed;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(20, 50, 80, 0.08);
+    color: #173b5e;
+}
+
+.slip-header {
+    text-align: center;
+    padding-bottom: 20px;
+    border-bottom: 2px dashed #cbd5e1;
+}
+
+.slip-header h2 {
+    margin: 0 0 8px;
+    color: #087f78;
+    font-size: 21px;
+}
+
+.slip-header h3 {
+    margin: 0 0 10px;
+    font-size: 16px;
+}
+
+.slip-details {
+    padding-top: 15px;
+}
+
+.slip-details h4 {
+    margin: 18px 0 10px;
+    padding-bottom: 7px;
+    color: #087f78;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.slip-details p {
+    margin: 8px 0;
+    font-size: 14px;
+}
+
+/* Print only Appointment Confirmation Slip */
+@media print {
+    body * {
+        visibility: hidden;
+    }
+
+    #appointment-slip,
+    #appointment-slip * {
+        visibility: visible;
+    }
+
+    #appointment-slip {
+        display: block;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        padding: 25px;
+        border: none;
+        box-shadow: none;
+    }
+}

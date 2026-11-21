@@ -36,6 +36,150 @@ function Doctors() {
     const [doctorToEdit, setDoctorToEdit] = useState(null);
     const [doctorsLoading, setDoctorsLoading] = useState(true);
     const [doctorsError, setDoctorsError] = useState('');
+    const [appointmentsLoading, setAppointmentsLoading] = useState(true);
+    const [fastBookingPatientSearch, setFastBookingPatientSearch] = useState('');
+    const [fastBookingDepartment, setFastBookingDepartment] = useState('');
+    const [fastBookingDoctorId, setFastBookingDoctorId] = useState('');
+    const [fastBookingDate, setFastBookingDate] = useState('');
+    const [fastBookingTime, setFastBookingTime] = useState('');
+    const [fastBookingSymptoms, setFastBookingSymptoms] = useState('');
+    const [fastBookingSlip, setFastBookingSlip] = useState(null);
+    const filteredFastBookingDoctors = registeredDoctors.filter(
+        (doctor) => doctor.department === fastBookingDepartment
+    );
+    const filteredFastBookingSchedules = doctorSchedules.filter(
+        (schedule) =>
+            String(schedule.doctor?.id) === String(fastBookingDoctorId) &&
+            schedule.scheduleDate === fastBookingDate &&
+            schedule.status === 'Available'
+    );
+    const fastBookingTimeSlots = filteredFastBookingSchedules.flatMap(
+        (schedule) => {
+            const slots = [];
+            const [startHour, startMinute] = schedule.startTime.split(':').map(Number);
+            const [endHour, endMinute] = schedule.endTime.split(':').map(Number);
+
+            let currentMinutes = startHour * 60 + startMinute;
+            const endMinutes = endHour * 60 + endMinute;
+
+            while (currentMinutes + 30 <= endMinutes) {
+                const hours = Math.floor(currentMinutes / 60);
+                const minutes = currentMinutes % 60;
+
+                const timeValue =
+                    `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+
+                const displayTime = new Date(
+                    `2000-01-01T${timeValue}:00`
+                ).toLocaleTimeString('en-US', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true
+                });
+
+                slots.push({
+                    value: timeValue,
+                    label: displayTime
+                });
+
+                currentMinutes += 30;
+            }
+
+            return slots;
+        }
+    );
+    
+    const [fastBookingPatients, setFastBookingPatients] = useState([]);
+    const filteredFastBookingPatients = fastBookingPatients.filter((patient) => {
+        const search = fastBookingPatientSearch.trim().toLowerCase();
+
+        if (!search) return false;
+
+        return (
+            patient.name?.toLowerCase().includes(search) ||
+            patient.medicalRecordNumber?.toLowerCase().includes(search)
+        );
+    });
+
+    const handleSelectFastBookingPatient = (patient) => {
+        setFastBookingPatientSearch(
+            `${patient.name} (${patient.medicalRecordNumber})`
+        );
+    };
+
+    const handleFastBookingDepartmentChange = (event) => {
+        setFastBookingDepartment(event.target.value);
+        setFastBookingDoctorId('');
+    };
+
+    const handleFastBookingSubmit = async () => {
+        if (
+            !fastBookingPatientSearch.trim() ||
+            !fastBookingDoctorId ||
+            !fastBookingDate ||
+            !fastBookingTime
+        ) {
+            alert('Please complete all required booking fields.');
+            return;
+        }
+
+        const selectedPatient = fastBookingPatients.find(
+            (patient) =>
+                fastBookingPatientSearch ===
+                `${patient.name} (${patient.medicalRecordNumber})`
+        );
+
+        if (!selectedPatient) {
+            alert('Please select a valid registered patient.');
+            return;
+        }
+
+        const appointmentData = {
+            patientMrn: selectedPatient.medicalRecordNumber,
+            doctorId: Number(fastBookingDoctorId),
+            appointmentDate: fastBookingDate,
+            appointmentTime: fastBookingTime,
+            visitType: 'First Visit',
+            priority: 'Routine',
+            symptoms: fastBookingSymptoms,
+            status: 'Confirmed',
+            room: 'Not Assigned'
+        };
+
+        try {
+            const savedAppointment = await api.post(
+                '/appointments',
+                appointmentData
+            );
+            setFastBookingSlip(savedAppointment);
+            console.log('Saved Appointment:', savedAppointment);
+            const slipPatient = savedAppointment.patient;
+            const slipDoctor = savedAppointment.doctor;
+
+            console.log('Patient:', slipPatient);
+            console.log('Doctor:', slipDoctor);
+            const updatedAppointments = await api.get('/appointments');
+            setAppointments(updatedAppointments);
+            setFastBookingPatientSearch('');
+            setFastBookingDepartment('');
+            setFastBookingDoctorId('');
+            setFastBookingDate('');
+            setFastBookingTime('');
+            setFastBookingSymptoms('');
+            alert('Appointment booked successfully!');
+            setTimeout(() => {
+                window.print();
+            }, 300);
+        } catch (error) {
+            console.error('Fast booking failed:', error);
+            console.error('Backend response:', error.response?.data);
+            alert(
+                error.response?.data?.message ||
+                JSON.stringify(error.response?.data) ||
+                'Failed to book appointment. Please check the console.'
+            );
+        }
+    };
 
     const departmentSchedules = doctorSchedules.filter((schedule) => {
         if (selectedDepartment === 'All') {
@@ -117,6 +261,19 @@ function Doctors() {
         };
     }, []);
 
+    useEffect(() => {
+        const fetchFastBookingPatients = async () => {
+            try {
+                const data = await api.get('/patients');
+                setFastBookingPatients(data);
+            } catch (error) {
+                console.error('Failed to load patients:', error);
+            }
+        };
+
+        fetchFastBookingPatients();
+    }, []);
+
 
     useEffect(() => {
         const fetchDoctorSchedules = async () => {
@@ -144,6 +301,9 @@ function Doctors() {
                 setAppointments(data);
             } catch (error) {
                 console.error('Failed to load appointments:', error);
+            }
+            finally {
+                setAppointmentsLoading(false);
             }
         };
 
@@ -209,6 +369,14 @@ function Doctors() {
     };
 
     const [appointments, setAppointments] = useState([]);
+    const bookedFastBookingTimes = appointments
+        .filter(
+            (appointment) =>
+                String(appointment.doctor?.id) === String(fastBookingDoctorId) &&
+                appointment.appointmentDate === fastBookingDate &&
+                appointment.status !== 'Cancelled'
+        )
+        .map((appointment) => appointment.appointmentTime);
     const [appointmentStatusFilter, setAppointmentStatusFilter] = useState('All Statuses');
     const [currentPage, setCurrentPage] = useState(1);
 
@@ -334,35 +502,59 @@ function Doctors() {
     };
 
 
+    const today = new Date().toLocaleDateString('en-CA');
+
+    const todayAppointments = appointments.filter(
+        (appointment) => appointment.appointmentDate === today
+    );
+
+    const cancelledToday = todayAppointments.filter(
+        (appointment) => appointment.status === 'Cancelled'
+    ).length;
+
+    const todaySchedules = doctorSchedules.filter(
+        (schedule) => schedule.scheduleDate === today
+    );
+
+    const totalScheduledHours = (
+        todaySchedules.reduce((total, schedule) => {
+            const start = new Date(`2000-01-01T${schedule.startTime}`);
+            const end = new Date(`2000-01-01T${schedule.endTime}`);
+
+            return total + (end - start) / (1000 * 60 * 60);
+        }, 0)
+    ).toFixed(1);
+
+
 
   const summaryCards = [
     {
-      title: 'Active Doctors',
-      value: '42',
-      total: '/ 48 On Duty',
-      icon: 'stethoscope',
-      color: 'teal',
+        title: 'Registered Doctors',
+        value: appointmentsLoading ? '...' : registeredDoctors.length,
+        total: 'Registered',
+        icon: 'stethoscope',
+        color: 'teal',
     },
     {
-      title: 'Scheduled Today',
-      value: '148',
-      total: 'Bookings',
-      icon: 'event_available',
-      color: 'blue',
+        title: 'Scheduled Today',
+        value: appointmentsLoading ? '...' : todayAppointments.length,
+        total: 'Bookings',
+        icon: 'event_available',
+        color: 'blue',
     },
     {
-      title: 'Slot Capacity',
-      value: '84%',
-      total: 'Peak Rate',
-      icon: 'pie_chart',
-      color: 'purple',
+        title: 'Slot Capacity',
+        value: schedulesLoading ? '...' : `${totalScheduledHours} hrs`,
+        total: 'Scheduled Today',
+        icon: 'pie_chart',
+        color: 'purple',
     },
     {
-      title: 'Cancelled / Void',
-      value: '4',
-      total: 'Slots freed',
-      icon: 'event_busy',
-      color: 'red',
+        title: 'Cancelled / Void',
+        value: appointmentsLoading ? '...' : cancelledToday,
+        total: 'Cancelled Today',
+        icon: 'event_busy',
+        color: 'red',
     },
   ];
 
@@ -1069,59 +1261,118 @@ function Doctors() {
           <div className="booking-field">
             <label>Patient Identifier / MRN</label>
             <div className="booking-input-with-action">
-              <input
-                type="text"
-                placeholder="Enter patient name or MRN..."
-              />
+                <input
+                    type="text"
+                    placeholder="Enter patient name or MRN..."
+                    value={fastBookingPatientSearch}
+                    onChange={(event) =>
+                        setFastBookingPatientSearch(event.target.value)
+                    }
+                />
               <button type="button">Register New</button>
             </div>
+            {fastBookingPatientSearch.trim() &&
+                !fastBookingPatientSearch.includes(' (') && (
+                <div className="fast-booking-patient-results">
+                    {filteredFastBookingPatients.length > 0 ? (
+                        filteredFastBookingPatients.map((patient) => (
+                            <div
+                                key={patient.id}
+                                className="fast-booking-patient-result"
+                                onClick={() => handleSelectFastBookingPatient(patient)}
+                            >
+                                <strong>{patient.name}</strong>
+                                <span>{patient.medicalRecordNumber}</span>
+                            </div>
+                        ))
+                    ) : (
+                        <p>No matching patients found.</p>
+                    )}
+                </div>
+            )}
           </div>
 
-          <div className="booking-field">
-            <label>Specialty Department</label>
-            <select defaultValue="">
-              <option value="" disabled>Select Department</option>
-              <option>Cardiology</option>
-              <option>Neurology</option>
-              <option>General Surgery</option>
-              <option>Pediatrics</option>
-              <option>General Medicine</option>
-            </select>
-          </div>
+            <div className="booking-field">
+                <label>Specialty Department</label>
+                <select
+                    defaultValue=""
+                    onChange={handleFastBookingDepartmentChange}
+                >
+                    <option value="" disabled>Select Department</option>
 
-          <div className="booking-field">
-            <label>Attending Physician</label>
-            <select defaultValue="">
-              <option value="" disabled>Select Doctor</option>
-              <option>Dr. Donald Vance</option>
-              <option>Dr. Elena Thorne</option>
-              <option>Dr. Sarah Jenkins</option>
-              <option>Dr. Mateo Ramos</option>
-            </select>
-            <small className="doctor-availability-note">
-              <span></span>
-              Select a department to view available doctors
-            </small>
-          </div>
+                    {[...new Set(
+                        registeredDoctors
+                            .map((doctor) => doctor.department)
+                            .filter(Boolean)
+                    )].map((department) => (
+                        <option key={department} value={department}>
+                            {department}
+                        </option>
+                    ))}
+                </select>
+            </div>
+
+            <div className="booking-field">
+                <label>Attending Physician</label>
+                <select
+                    value={fastBookingDoctorId}
+                    onChange={(event) => setFastBookingDoctorId(event.target.value)}
+                    disabled={!fastBookingDepartment}
+                >
+                    <option value="" disabled>Select Doctor</option>
+
+                    {filteredFastBookingDoctors.map((doctor) => (
+                        <option key={doctor.id} value={doctor.id}>
+                            Dr. {doctor.firstName} {doctor.lastName}
+                        </option>
+                    ))}
+                </select>
+
+                <small className="doctor-availability-note">
+                    <span></span>
+                    {fastBookingDepartment
+                        ? `${filteredFastBookingDoctors.length} doctor(s) in this department`
+                        : 'Select a department to view available doctors'}
+                </small>
+            </div>
 
           <div className="booking-date-time">
             <div className="booking-field">
-              <label>Date</label>
-              <input type="date" />
+                <label>Date</label>
+                <input
+                    type="date"
+                    value={fastBookingDate}
+                    min={new Date().toLocaleDateString('en-CA')}
+                    onChange={(event) => {
+                        setFastBookingDate(event.target.value);
+                        setFastBookingTime('');
+                    }}
+                />
             </div>
 
             <div className="booking-field">
-              <label>Time Slot</label>
-              <select defaultValue="">
-                <option value="" disabled>Select Time</option>
-                <option>09:00 AM</option>
-                <option>10:00 AM</option>
-                <option>10:30 AM</option>
-                <option>11:00 AM</option>
-                <option>11:30 AM</option>
-                <option>01:00 PM</option>
-                <option>02:00 PM</option>
-              </select>
+                <label>Time Slot</label>
+                <select
+                    value={fastBookingTime}
+                    onChange={(event) => setFastBookingTime(event.target.value)}
+                    disabled={!fastBookingDoctorId || !fastBookingDate}
+                >
+                    <option value="">Select Time</option>
+
+                    {fastBookingTimeSlots
+                        .filter(
+                            (slot) =>
+                                !bookedFastBookingTimes.some(
+                                    (bookedTime) =>
+                                        bookedTime?.slice(0, 5) === slot.value
+                                )
+                        )
+                        .map((slot) => (
+                            <option key={slot.value} value={slot.value}>
+                                {slot.label}
+                            </option>
+                        ))}
+                </select>
             </div>
           </div>
 
@@ -1161,8 +1412,9 @@ function Doctors() {
           <div className="booking-field">
             <label>Visit Symptoms / Clinical Indication</label>
             <textarea
-              rows="3"
-              placeholder="Enter patient symptoms or clinical indication..."
+                placeholder="Enter patient symptoms or clinical indication..."
+                value={fastBookingSymptoms}
+                onChange={(event) => setFastBookingSymptoms(event.target.value)}
             />
           </div>
 
@@ -1171,7 +1423,11 @@ function Doctors() {
               Clear
             </button>
 
-            <button type="button" className="booking-confirm-btn">
+            <button
+                type="button"
+                className="booking-confirm-btn"
+                onClick={handleFastBookingSubmit}
+            >
               <span className="material-symbols-outlined">
                 print
               </span>
@@ -1190,7 +1446,36 @@ function Doctors() {
         </div>
 
       </section>
+            {fastBookingSlip && (
+                <div className="appointment-slip" id="appointment-slip">
+                    <div className="slip-header">
+                        <h2>HOSPITAL MANAGEMENT SYSTEM</h2>
+                        <h3>APPOINTMENT CONFIRMATION SLIP</h3>
+                        <p>Appointment ID: {fastBookingSlip.id}</p>
+                    </div>
 
+                    <div className="slip-details">
+                        <h4>Patient Details</h4>
+                        <p><strong>Name:</strong> {fastBookingSlip.patient?.name}</p>
+                        <p><strong>MRN:</strong> {fastBookingSlip.patient?.medicalRecordNumber}</p>
+
+                        <h4>Doctor Details</h4>
+                        <p>
+                            <strong>Doctor:</strong> Dr. {fastBookingSlip.doctor?.firstName}{' '}
+                            {fastBookingSlip.doctor?.lastName}
+                        </p>
+                        <p><strong>Department:</strong> {fastBookingSlip.doctor?.department}</p>
+
+                        <h4>Appointment Details</h4>
+                        <p><strong>Date:</strong> {fastBookingSlip.appointmentDate}</p>
+                        <p><strong>Time:</strong> {fastBookingSlip.appointmentTime}</p>
+                        <p><strong>Visit Type:</strong> {fastBookingSlip.visitType}</p>
+                        <p><strong>Priority:</strong> {fastBookingSlip.priority}</p>
+                        <p><strong>Symptoms:</strong> {fastBookingSlip.symptoms || 'Not specified'}</p>
+                        <p><strong>Status:</strong> {fastBookingSlip.status}</p>
+                    </div>
+                </div>
+            )}
 
 
       {/* Intelligent Doctor Allocation Banner */}
