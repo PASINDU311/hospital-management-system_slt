@@ -65,6 +65,47 @@ public class AppointmentController {
         appointmentService.deleteAppointment(appointmentId);
     }
 
+    @PutMapping("/{appointmentId}/cancel")
+    public Appointment cancelAppointment(
+            @PathVariable Long appointmentId
+    ) {
+        return appointmentService.cancelAppointment(appointmentId);
+    }
+
+    @PutMapping("/{appointmentId}/reschedule")
+    public Appointment rescheduleAppointment(
+            @PathVariable Long appointmentId,
+            @RequestBody RescheduleRequest request
+    ) {
+        return appointmentService.rescheduleAppointment(
+                appointmentId,
+                request.getNewDate(),
+                request.getNewTime()
+        );
+    }
+
+    public static class RescheduleRequest {
+
+        private LocalDate newDate;
+        private LocalTime newTime;
+
+        public LocalDate getNewDate() {
+            return newDate;
+        }
+
+        public void setNewDate(LocalDate newDate) {
+            this.newDate = newDate;
+        }
+
+        public LocalTime getNewTime() {
+            return newTime;
+        }
+
+        public void setNewTime(LocalTime newTime) {
+            this.newTime = newTime;
+        }
+    }
+
     public static class AppointmentRequest {
 
         private String patientMrn;

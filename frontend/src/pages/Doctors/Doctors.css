@@ -1991,3 +1991,21 @@
         box-shadow: none;
     }
 }
+
+.appointment-action-buttons {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.appointment-action-buttons button {
+    padding: 7px 12px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.appointment-action-buttons .doctor-delete-btn {
+    background: #dc2626;
+    color: #fff;
+}

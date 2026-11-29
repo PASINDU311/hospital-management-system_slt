@@ -73,11 +73,10 @@ public class AppointmentService {
             throw new RuntimeException("Appointment date cannot be in the past");
         }
 
-        boolean slotAlreadyBooked =
-                appointmentRepository
-                        .existsByDoctorIdAndAppointmentDateAndAppointmentTime(
-                                doctorId, appointmentDate, appointmentTime
-                        );
+        boolean slotAlreadyBooked = appointmentRepository
+            .existsByDoctorIdAndAppointmentDateAndAppointmentTimeAndStatusNot(
+                doctorId, appointmentDate, appointmentTime, "Cancelled"
+            );
 
         if (slotAlreadyBooked) {
             throw new RuntimeException("This doctor already has an appointment at that time");
@@ -97,11 +96,68 @@ public class AppointmentService {
         return appointmentRepository.save(appointment);
     }
 
+    @Transactional
+    public Appointment cancelAppointment(Long appointmentId) {
+
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() ->
+                        new RuntimeException("Appointment not found: " + appointmentId));
+
+        if ("Cancelled".equalsIgnoreCase(appointment.getStatus())) {
+            throw new RuntimeException("Appointment is already cancelled");
+        }
+
+        appointment.setStatus("Cancelled");
+
+        return appointmentRepository.save(appointment);
+    }
+
+    @Transactional
     public void deleteAppointment(Long appointmentId) {
         if (!appointmentRepository.existsById(appointmentId)) {
             throw new RuntimeException("Appointment not found: " + appointmentId);
         }
 
         appointmentRepository.deleteById(appointmentId);
+    }
+
+    @Transactional
+    public Appointment rescheduleAppointment(
+            Long appointmentId,
+            LocalDate newDate,
+            LocalTime newTime
+    ) {
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() ->
+                        new RuntimeException("Appointment not found: " + appointmentId));
+
+        if ("Cancelled".equalsIgnoreCase(appointment.getStatus())) {
+            throw new RuntimeException("Cannot reschedule a cancelled appointment");
+        }
+
+        if (newDate.isBefore(LocalDate.now())) {
+            throw new RuntimeException("Appointment date cannot be in the past");
+        }
+
+        boolean slotAlreadyBooked =
+                appointmentRepository
+                        .existsByDoctorIdAndAppointmentDateAndAppointmentTimeAndIdNotAndStatusNot(
+                                appointment.getDoctor().getId(),
+                                newDate,
+                                newTime,
+                                appointmentId,
+                                "Cancelled"
+                        );
+
+        if (slotAlreadyBooked) {
+            throw new RuntimeException(
+                    "This doctor already has an appointment at that time"
+            );
+        }
+
+        appointment.setAppointmentDate(newDate);
+        appointment.setAppointmentTime(newTime);
+
+        return appointmentRepository.save(appointment);
     }
 }

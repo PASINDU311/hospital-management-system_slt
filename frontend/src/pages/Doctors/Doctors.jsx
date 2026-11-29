@@ -5,6 +5,7 @@ import './Doctors.css';
 import DoctorRegistration from '../../components/doctors/DoctorRegistration';
 import AppointmentBooking from '../../components/doctors/AppointmentBooking';
 import DoctorScheduleForm from '../../components/doctors/DoctorScheduleForm';
+import AppointmentReschedule from './AppointmentReschedule';
 
 function Doctors() {
     const [isRegistrationOpen, setIsRegistrationOpen] = useState(false);
@@ -380,6 +381,9 @@ function Doctors() {
     const [appointmentStatusFilter, setAppointmentStatusFilter] = useState('All Statuses');
     const [currentPage, setCurrentPage] = useState(1);
 
+
+    const [appointmentToReschedule, setAppointmentToReschedule] = useState(null);
+
     const filteredAppointments = appointments.filter((appointment) => {
         if (appointmentStatusFilter === 'All Statuses') {
             return true;
@@ -409,6 +413,32 @@ function Doctors() {
             alert('Appointment queue refreshed successfully!');
         } catch (error) {
             alert(error.message || 'Failed to refresh appointments.');
+        }
+    };
+
+    const handleRescheduleAppointment = async (rescheduleData) => {
+        try {
+            const updatedAppointment = await api.put(
+                `/appointments/${appointmentToReschedule.id}/reschedule`,
+                rescheduleData
+            );
+
+            setAppointments((previousAppointments) =>
+                previousAppointments.map((appointment) =>
+                    appointment.id === updatedAppointment.id
+                        ? updatedAppointment
+                        : appointment
+                )
+            );
+
+            setAppointmentToReschedule(null);
+            alert('Appointment rescheduled successfully!');
+        } catch (error) {
+            alert(
+                error.response?.data?.message ||
+                error.message ||
+                'Failed to reschedule appointment.'
+            );
         }
     };
 
@@ -622,6 +652,14 @@ function Doctors() {
                 onClose={() => setIsAppointmentBookingOpen(false)}
                 onSave={handleBookAppointment}
                 doctors={registeredDoctors}
+            />
+        )}
+
+        {appointmentToReschedule && (
+            <AppointmentReschedule
+                appointment={appointmentToReschedule}
+                onClose={() => setAppointmentToReschedule(null)}
+                onSave={handleRescheduleAppointment}
             />
         )}
 
@@ -1199,6 +1237,58 @@ function Doctors() {
                         <span className={`appointment-status ${appointment.status.toLowerCase().replace(' ', '-')}`}>
                             {appointment.status}
                         </span>
+                    </td>
+                    <td>
+                        <div className="appointment-action-buttons">
+                            {appointment.status !== 'Cancelled' &&
+                            appointment.status !== 'Completed' && (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="doctor-edit-btn"
+                                        onClick={() => setAppointmentToReschedule(appointment)}
+                                    >
+                                        Reschedule
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className="doctor-delete-btn"
+                                        onClick={async () => {
+                                            const confirmed = window.confirm(
+                                                'Are you sure you want to cancel this appointment?'
+                                            );
+
+                                            if (!confirmed) return;
+
+                                            try {
+                                                const updatedAppointment = await api.put(
+                                                    `/appointments/${appointment.id}/cancel`
+                                                );
+
+                                                setAppointments((previousAppointments) =>
+                                                    previousAppointments.map((item) =>
+                                                        item.id === updatedAppointment.id
+                                                            ? updatedAppointment
+                                                            : item
+                                                    )
+                                                );
+
+                                                alert('Appointment cancelled successfully!');
+                                            } catch (error) {
+                                                alert(
+                                                    error.response?.data?.message ||
+                                                    error.message ||
+                                                    'Failed to cancel appointment.'
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        Cancel
+                                    </button>
+                                </>
+                            )}
+                        </div>
                     </td>
                 </tr>
             ))}

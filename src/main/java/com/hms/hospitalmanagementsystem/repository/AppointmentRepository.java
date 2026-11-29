@@ -21,4 +21,19 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             LocalDate appointmentDate,
             LocalTime appointmentTime
     );
+
+        boolean existsByDoctorIdAndAppointmentDateAndAppointmentTimeAndStatusNot(
+                Long doctorId,
+                LocalDate appointmentDate,
+                LocalTime appointmentTime,
+                String status
+        );
+
+        boolean existsByDoctorIdAndAppointmentDateAndAppointmentTimeAndIdNotAndStatusNot(
+                Long doctorId,
+                LocalDate appointmentDate,
+                LocalTime appointmentTime,
+                Long appointmentId,
+                String status
+        );
 }
