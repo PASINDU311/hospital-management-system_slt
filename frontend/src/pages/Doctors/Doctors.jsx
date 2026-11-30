@@ -400,7 +400,24 @@ function Doctors() {
 
     const startIndex = (currentPage - 1) * appointmentsPerPage;
 
-    const currentAppointments = filteredAppointments.slice(
+    const sortedAppointments = [...filteredAppointments].sort((a, b) => {
+        const dateComparison = a.appointmentDate.localeCompare(b.appointmentDate);
+
+        if (dateComparison !== 0) {
+            return dateComparison;
+        }
+
+        if (a.queueNumber != null && b.queueNumber != null) {
+            return a.queueNumber - b.queueNumber;
+        }
+
+        if (a.queueNumber != null) return -1;
+        if (b.queueNumber != null) return 1;
+
+        return a.appointmentTime.localeCompare(b.appointmentTime);
+    });
+
+    const currentAppointments = sortedAppointments.slice(
         startIndex,
         startIndex + appointmentsPerPage
     );
