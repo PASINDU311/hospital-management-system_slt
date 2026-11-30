@@ -72,6 +72,13 @@ public class AppointmentController {
         return appointmentService.cancelAppointment(appointmentId);
     }
 
+    @PutMapping("/{appointmentId}/check-in")
+    public Appointment checkInAppointment(
+            @PathVariable Long appointmentId
+    ) {
+        return appointmentService.checkInAppointment(appointmentId);
+    }
+
     @PutMapping("/{appointmentId}/status")
     public Appointment updateAppointmentStatus(
             @PathVariable Long appointmentId,

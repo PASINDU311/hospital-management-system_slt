@@ -47,6 +47,12 @@ public class Appointment {
 
     private String room;
 
+    @Column
+    private Integer queueNumber;
+
+    @Column
+    private LocalTime checkInTime;
+
     public Appointment() {
     }
 
@@ -124,5 +130,21 @@ public class Appointment {
 
     public void setRoom(String room) {
         this.room = room;
+    }
+
+    public Integer getQueueNumber() {
+        return queueNumber;
+    }
+
+    public void setQueueNumber(Integer queueNumber) {
+        this.queueNumber = queueNumber;
+    }
+
+    public LocalTime getCheckInTime() {
+        return checkInTime;
+    }
+
+    public void setCheckInTime(LocalTime checkInTime) {
+        this.checkInTime = checkInTime;
     }
 }

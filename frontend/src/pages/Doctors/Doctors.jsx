@@ -1227,21 +1227,38 @@ function Doctors() {
         <div className="appointment-table-scroll">
           <table className="appointment-queue-table">
             <thead>
-              <tr>
-                <th>Time</th>
-                <th>Patient & MRN</th>
-                <th>Physician & Dept.</th>
-                <th>Visit Type</th>
-                <th>Cabin / Room</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
+                <tr>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Queue No.</th>
+                    <th>Check-in Time</th>
+                    <th>Patient & MRN</th>
+                    <th>Physician & Dept.</th>
+                    <th>Visit Type</th>
+                    <th>Cabin / Room</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
             </thead>
 
             <tbody>
               {currentAppointments.map((appointment) => (
                 <tr key={appointment.id}>
+                    <td>
+                        {appointment.appointmentDate
+                            ? new Date(`${appointment.appointmentDate}T00:00:00`).toLocaleDateString('en-GB')
+                            : '-'}
+                    </td>
+
                     <td>{appointment.appointmentTime}</td>
+
+                    <td>{appointment.queueNumber ?? '-'}</td>
+
+                    <td>
+                        {appointment.checkInTime
+                            ? appointment.checkInTime.slice(0, 5)
+                            : '-'}
+                    </td>
                     <td>
                         <strong>{appointment.patient?.name}</strong>
                         <small>{appointment.patient?.medicalRecordNumber}</small>
@@ -1268,6 +1285,41 @@ function Doctors() {
                             {appointment.status !== 'Cancelled' &&
                             appointment.status !== 'Completed' && (
                                 <>
+                                {appointment.status === 'Confirmed' &&
+                                    appointment.appointmentDate === today &&
+                                    !appointment.checkInTime && (
+                                        <button
+                                            type="button"
+                                            className="doctor-edit-btn"
+                                            onClick={async () => {
+                                                try {
+                                                    const updatedAppointment = await api.put(
+                                                        `/appointments/${appointment.id}/check-in`
+                                                    );
+
+                                                    setAppointments((previousAppointments) =>
+                                                        previousAppointments.map((item) =>
+                                                            item.id === updatedAppointment.id
+                                                                ? updatedAppointment
+                                                                : item
+                                                        )
+                                                    );
+
+                                                    alert(
+                                                        `Patient checked in successfully! Queue Number: ${updatedAppointment.queueNumber}`
+                                                    );
+                                                } catch (error) {
+                                                    alert(
+                                                        error.response?.data?.message ||
+                                                        error.message ||
+                                                        'Failed to check in patient.'
+                                                    );
+                                                }
+                                            }}
+                                        >
+                                            Check In
+                                        </button>
+                                    )}
                                 {appointment.status === 'Confirmed' && (
                                     <button
                                         type="button"

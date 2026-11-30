@@ -199,4 +199,41 @@ public class AppointmentService {
         appointment.setStatus(newStatus);
         return appointmentRepository.save(appointment);
     }
+
+    @Transactional
+    public Appointment checkInAppointment(Long appointmentId) {
+
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() ->
+                        new RuntimeException("Appointment not found: " + appointmentId));
+
+        if ("Cancelled".equalsIgnoreCase(appointment.getStatus())) {
+            throw new RuntimeException("Cannot check in a cancelled appointment");
+        }
+
+        if ("Completed".equalsIgnoreCase(appointment.getStatus())) {
+            throw new RuntimeException("Completed appointments cannot be checked in");
+        }
+
+        if (appointment.getCheckInTime() != null) {
+            throw new RuntimeException("Patient is already checked in");
+        }
+
+        if (!appointment.getAppointmentDate().equals(LocalDate.now())) {
+            throw new RuntimeException("Only today's appointments can be checked in");
+        }
+
+        Integer nextQueueNumber = appointmentRepository
+                .findByAppointmentDateOrderByAppointmentTimeAsc(LocalDate.now())
+                .stream()
+                .filter(item -> item.getQueueNumber() != null)
+                .mapToInt(Appointment::getQueueNumber)
+                .max()
+                .orElse(0) + 1;
+
+        appointment.setQueueNumber(nextQueueNumber);
+        appointment.setCheckInTime(LocalTime.now());
+
+        return appointmentRepository.save(appointment);
+    }
 }
