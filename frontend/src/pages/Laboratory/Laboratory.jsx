@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './Laboratory.css'
+import { api } from '../../services/api'
 
 function Laboratory() {
         const [searchTerm, setSearchTerm] = useState('')
@@ -28,6 +29,12 @@ function Laboratory() {
         }
         const ordersPerPage = 5
         const [isOrderModalOpen, setIsOrderModalOpen] = useState(false)
+        const [patients, setPatients] = useState([])
+        const [patientSuggestions, setPatientSuggestions] = useState([])
+        const [showPatientSuggestions, setShowPatientSuggestions] = useState(false)
+        const [doctors, setDoctors] = useState([])
+        const [doctorSuggestions, setDoctorSuggestions] = useState([])
+        const [showDoctorSuggestions, setShowDoctorSuggestions] = useState(false)
         const [newOrder, setNewOrder] = useState({
             patient: '',
             mrn: '',
@@ -38,102 +45,90 @@ function Laboratory() {
             doctor: ''
         })
 
-        const [labOrders, setLabOrders] = useState([
-            {
-            id: 1,
-            priority: 'STAT / Critical',
-            division: 'Biochemistry',
-            specimen: '#SPEC-99412',
-            patient: 'Robert Langdon',
-            mrn: 'MRN-6520',
-            test: 'hs-cTnI (Troponin I)',
-            doctor: 'Dr. S. Jenkins',
-            status: 'Panic Value Review',
-            action: 'Verify',
-            },
-            {
-            id: 2,
-            priority: 'STAT',
-            division: 'Hematology',
-            specimen: '#SPEC-99411',
-            patient: 'Elena Vance',
-            mrn: 'MRN-7814',
-            test: 'Arterial Blood Gas',
-            doctor: 'Dr. A. Mercer',
-            status: 'Running on Cobas b 221',
-            action: 'Details',
-            },
-            {
-            id: 3,
-            priority: 'Routine',
-            division: 'Hematology',
-            specimen: '#SPEC-99408',
-            patient: 'Arthur Pendelton',
-            mrn: 'MRN-2219',
-            test: 'CBC w/ 5-Part Differential',
-            doctor: 'Dr. H. Chen',
-            status: 'Sysmex Analyzed',
-            action: 'Sign-off',
-            },
-            {
-            id: 4,
-            division: 'Biochemistry',
-            priority: 'Routine',
-            specimen: '#SPEC-99405',
-            patient: 'Maria Santos',
-            mrn: 'MRN-9041',
-            test: 'Comprehensive Metabolic Panel',
-            doctor: 'Dr. R. Vance',
-            status: 'EMR Validated',
-            action: 'Archive',
-            },
-            {
-            id: 5,
-            priority: 'STAT',
-            division: 'Microbiology',
-            specimen: '#SPEC-99399',
-            patient: 'David Kowalski',
-            mrn: 'MRN-3312',
-            test: 'Blood Culture x2 Sets',
-            doctor: 'Dr. J. Rodriguez',
-            status: 'Continuous Incubation',
-            action: 'Log',
-            },
-        ])
+        const [labOrders, setLabOrders] = useState([])
+        const [isLoading, setIsLoading] = useState(true)
+        const [error, setError] = useState('')
 
-        const handleCreateLabOrder = (event) => {
+        
+        
+        useEffect(() => {
+            const loadLabOrders = async () => {
+                try {
+                    const data = await api.get('/lab-orders')
+                    setLabOrders(data)
+                    setError('')
+                } catch (err) {
+                    setError(err.message || 'Failed to load laboratory orders')
+                } finally {
+                    setIsLoading(false)
+                }
+            }
+
+            const loadPatients = async () => {
+                try {
+                    const data = await api.get('/patients')
+                    setPatients(data)
+                } catch (err) {
+                    console.error('Failed to load patients:', err)
+                }
+            }
+
+            const loadDoctors = async () => {
+                try {
+                    const data = await api.get('/doctors')
+                    setDoctors(data)
+                } catch (err) {
+                    console.error('Failed to load doctors:', err)
+                }
+            }
+
+            loadLabOrders()
+            loadPatients()
+            loadDoctors()
+        }, [])
+
+
+
+        
+        const handleCreateLabOrder = async (event) => {
             event.preventDefault()
 
             const newLabOrder = {
-                id: Date.now(),
                 patient: newOrder.patient,
                 mrn: newOrder.mrn,
                 specimen: newOrder.specimen,
                 test: newOrder.test,
                 division: newOrder.division,
                 priority: newOrder.priority,
-                doctor: newOrder.doctor,
-                status: 'Pending Collection',
-                action: 'Collect'
+                doctor: newOrder.doctor
             }
 
-            setLabOrders((previousOrders) => [
-                newLabOrder,
-                ...previousOrders
-            ])
+            try {
+                const savedOrder = await api.post('/lab-orders', newLabOrder)
 
-            setNewOrder({
-                patient: '',
-                mrn: '',
-                specimen: '',
-                test: '',
-                division: '',
-                priority: 'Routine',
-                doctor: ''
-            })
+                setLabOrders((previousOrders) => [
+                    savedOrder,
+                    ...previousOrders
+                ])
 
-            setIsOrderModalOpen(false)
+                setNewOrder({
+                    patient: '',
+                    mrn: '',
+                    specimen: '',
+                    test: '',
+                    division: '',
+                    priority: 'Routine',
+                    doctor: ''
+                })
+
+                setIsOrderModalOpen(false)
+                setError('')
+
+            } catch (err) {
+                setError(err.message || 'Failed to create laboratory order')
+            }
         }
+
 
         const filteredLabOrders = labOrders.filter((order) => {
             const searchValue = searchTerm.toLowerCase().trim()
@@ -349,6 +344,13 @@ function Laboratory() {
                 </div>
 
                 <div className="lab-table-wrapper">
+                    {isLoading && (
+                        <p className="lab-message">Loading laboratory orders...</p>
+                    )}
+
+                    {error && (
+                        <p className="lab-error">{error}</p>
+                    )}
                     <table className="lab-orders-table">
                         <thead>
                             <tr>
@@ -575,18 +577,65 @@ function Laboratory() {
                         className="lab-order-form"
                         onSubmit={handleCreateLabOrder}
                     >
-                        <label>
-                        Patient Name
-                        <input
-                            type="text"
-                            placeholder="Enter patient name"
-                            value={newOrder.patient}
-                            onChange={(event) =>
-                                setNewOrder({ ...newOrder, patient: event.target.value })
-                            }
-                            required
-                        />
+                        
+                        <label className="lab-patient-autocomplete">
+                            Patient Name
+                            <input
+                                type="text"
+                                placeholder="Search registered patient..."
+                                value={newOrder.patient}
+                                autoComplete="off"
+                                onChange={(event) => {
+                                    const value = event.target.value
+
+                                    setNewOrder({
+                                        ...newOrder,
+                                        patient: value,
+                                        mrn: ''
+                                    })
+
+                                    const matches = patients
+                                        .filter((patient) =>
+                                            patient.name.toLowerCase().includes(value.trim().toLowerCase())
+                                        )
+                                        .slice(0, 5)
+
+                                    setPatientSuggestions(matches)
+                                    setShowPatientSuggestions(value.trim().length > 0)
+                                }}
+                                onFocus={() => {
+                                    if (newOrder.patient.trim()) {
+                                        setShowPatientSuggestions(true)
+                                    }
+                                }}
+                                required
+                            />
+
+                            {showPatientSuggestions && patientSuggestions.length > 0 && (
+                                <div className="lab-patient-suggestions">
+                                    {patientSuggestions.map((patient) => (
+                                        <button
+                                            key={patient.id}
+                                            type="button"
+                                            onClick={() => {
+                                                setNewOrder({
+                                                    ...newOrder,
+                                                    patient: patient.name,
+                                                    mrn: patient.medicalRecordNumber
+                                                })
+
+                                                setShowPatientSuggestions(false)
+                                                setPatientSuggestions([])
+                                            }}
+                                        >
+                                            <strong>{patient.name}</strong>
+                                            <small>{patient.mrn}</small>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                         </label>
+
 
                         <label>
                         Patient MRN
@@ -660,18 +709,67 @@ function Laboratory() {
                         </select>
                         </label>
 
-                        <label>
-                        Requesting Doctor
-                        <input
-                            type="text"
-                            placeholder="Enter doctor's name"
-                            value={newOrder.doctor}
-                            onChange={(event) =>
-                                setNewOrder({ ...newOrder, doctor: event.target.value })
-                            }
-                            required
-                        />
+                        
+                        <label className="lab-patient-autocomplete">
+                            Requesting Doctor
+                            <input
+                                type="text"
+                                placeholder="Search registered doctor..."
+                                value={newOrder.doctor}
+                                autoComplete="off"
+                                onChange={(event) => {
+                                    const value = event.target.value
+
+                                    setNewOrder({
+                                        ...newOrder,
+                                        doctor: value
+                                    })
+
+                                    const matches = doctors
+                                        .filter((doctor) =>
+                                            `${doctor.firstName} ${doctor.lastName}`
+                                                .toLowerCase()
+                                                .includes(value.trim().toLowerCase())
+                                        )
+                                        .slice(0, 5)
+
+                                    setDoctorSuggestions(matches)
+                                    setShowDoctorSuggestions(value.trim().length > 0)
+                                }}
+                                onFocus={() => {
+                                    if (newOrder.doctor.trim()) {
+                                        setShowDoctorSuggestions(true)
+                                    }
+                                }}
+                                required
+                            />
+
+                            {showDoctorSuggestions && doctorSuggestions.length > 0 && (
+                                <div className="lab-patient-suggestions">
+                                    {doctorSuggestions.map((doctor) => (
+                                        <button
+                                            key={doctor.id}
+                                            type="button"
+                                            onClick={() => {
+                                                setNewOrder({
+                                                    ...newOrder,
+                                                    doctor: `Dr. ${doctor.firstName} ${doctor.lastName}`
+                                                })
+
+                                                setShowDoctorSuggestions(false)
+                                                setDoctorSuggestions([])
+                                            }}
+                                        >
+                                            <strong>
+                                                Dr. {doctor.firstName} {doctor.lastName}
+                                            </strong>
+                                            <small>{doctor.department}</small>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                         </label>
+
 
                         <div className="lab-modal-actions">
                         <button

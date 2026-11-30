@@ -1049,3 +1049,56 @@
     overflow-y: auto;
   }
 }
+
+.lab-patient-autocomplete {
+    position: relative;
+}
+
+.lab-patient-suggestions {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    background: #ffffff;
+    border: 1px solid #dce4e8;
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(20, 45, 60, 0.12);
+    overflow: hidden;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.lab-patient-suggestions button {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 10px 13px;
+    background: #ffffff;
+    border: none;
+    border-bottom: 1px solid #edf0f2;
+    border-radius: 0;
+    color: #263b4a;
+    text-align: left;
+    cursor: pointer;
+}
+
+.lab-patient-suggestions button:last-child {
+    border-bottom: none;
+}
+
+.lab-patient-suggestions button:hover {
+    background: #f0f8f7;
+}
+
+.lab-patient-suggestions button strong {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.lab-patient-suggestions button small {
+    font-size: 11px;
+    color: #7b8993;
+}
