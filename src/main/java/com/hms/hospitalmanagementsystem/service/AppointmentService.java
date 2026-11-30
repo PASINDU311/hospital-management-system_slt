@@ -160,4 +160,43 @@ public class AppointmentService {
 
         return appointmentRepository.save(appointment);
     }
+
+    @Transactional
+    public Appointment updateAppointmentStatus(Long appointmentId, String newStatus) {
+
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() ->
+                        new RuntimeException("Appointment not found: " + appointmentId));
+
+        String currentStatus = appointment.getStatus();
+
+        if ("Cancelled".equalsIgnoreCase(currentStatus)) {
+            throw new RuntimeException("Cannot update a cancelled appointment");
+        }
+
+        if ("Completed".equalsIgnoreCase(currentStatus)) {
+            throw new RuntimeException("Completed appointments cannot be updated");
+        }
+
+        if ("In Progress".equalsIgnoreCase(currentStatus)
+                && !"Completed".equalsIgnoreCase(newStatus)) {
+            throw new RuntimeException("In Progress appointments can only be marked as Completed");
+        }
+
+        if ("Confirmed".equalsIgnoreCase(currentStatus)
+                && !("In Progress".equalsIgnoreCase(newStatus)
+                || "Cancelled".equalsIgnoreCase(newStatus))) {
+            throw new RuntimeException("Confirmed appointments can only be marked In Progress or Cancelled");
+        }
+
+        if (!("Confirmed".equalsIgnoreCase(newStatus)
+                || "In Progress".equalsIgnoreCase(newStatus)
+                || "Completed".equalsIgnoreCase(newStatus)
+                || "Cancelled".equalsIgnoreCase(newStatus))) {
+            throw new RuntimeException("Invalid appointment status");
+        }
+
+        appointment.setStatus(newStatus);
+        return appointmentRepository.save(appointment);
+    }
 }

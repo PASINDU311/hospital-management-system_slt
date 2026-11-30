@@ -72,6 +72,17 @@ public class AppointmentController {
         return appointmentService.cancelAppointment(appointmentId);
     }
 
+    @PutMapping("/{appointmentId}/status")
+    public Appointment updateAppointmentStatus(
+            @PathVariable Long appointmentId,
+            @RequestBody StatusRequest request
+    ) {
+        return appointmentService.updateAppointmentStatus(
+                appointmentId,
+                request.getStatus()
+        );
+    }
+
     @PutMapping("/{appointmentId}/reschedule")
     public Appointment rescheduleAppointment(
             @PathVariable Long appointmentId,
@@ -103,6 +114,18 @@ public class AppointmentController {
 
         public void setNewTime(LocalTime newTime) {
             this.newTime = newTime;
+        }
+    }
+
+    public static class StatusRequest {
+        private String status;
+
+        public String getStatus() {
+            return status;
+        }
+
+        public void setStatus(String status) {
+            this.status = status;
         }
     }
 

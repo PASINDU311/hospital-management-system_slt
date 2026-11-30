@@ -442,6 +442,31 @@ function Doctors() {
         }
     };
 
+    const handleUpdateAppointmentStatus = async (appointment, newStatus) => {
+        try {
+            const updatedAppointment = await api.put(
+                `/appointments/${appointment.id}/status`,
+                { status: newStatus }
+            );
+
+            setAppointments((previousAppointments) =>
+                previousAppointments.map((item) =>
+                    item.id === updatedAppointment.id
+                        ? updatedAppointment
+                        : item
+                )
+            );
+
+            alert(`Appointment status updated to ${newStatus}!`);
+        } catch (error) {
+            alert(
+                error.response?.data?.message ||
+                error.message ||
+                'Failed to update appointment status.'
+            );
+        }
+    };
+
     const handleBookAppointment = async (appointmentData) => {
         try {
             const savedAppointment = await api.post(
@@ -1243,6 +1268,30 @@ function Doctors() {
                             {appointment.status !== 'Cancelled' &&
                             appointment.status !== 'Completed' && (
                                 <>
+                                {appointment.status === 'Confirmed' && (
+                                    <button
+                                        type="button"
+                                        className="doctor-edit-btn"
+                                        onClick={() =>
+                                            handleUpdateAppointmentStatus(appointment, 'In Progress')
+                                        }
+                                    >
+                                        Start
+                                    </button>
+                                )}
+
+                                {appointment.status === 'In Progress' && (
+                                    <button
+                                        type="button"
+                                        className="doctor-edit-btn"
+                                        onClick={() =>
+                                            handleUpdateAppointmentStatus(appointment, 'Completed')
+                                        }
+                                    >
+                                        Complete
+                                    </button>
+                                )}
+                                
                                     <button
                                         type="button"
                                         className="doctor-edit-btn"
