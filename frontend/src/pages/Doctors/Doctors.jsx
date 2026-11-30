@@ -295,20 +295,38 @@ function Doctors() {
     }, []);
 
 
+    // Automatic Live Appointment Queue Refresh
     useEffect(() => {
+        let isMounted = true;
+
         const fetchAppointments = async () => {
             try {
                 const data = await api.get('/appointments');
-                setAppointments(data);
+
+                if (isMounted) {
+                    setAppointments(data);
+                }
             } catch (error) {
-                console.error('Failed to load appointments:', error);
-            }
-            finally {
-                setAppointmentsLoading(false);
+                console.error('Failed to refresh appointments:', error);
+            } finally {
+                if (isMounted) {
+                    setAppointmentsLoading(false);
+                }
             }
         };
 
+        // Initial load
         fetchAppointments();
+
+        // Automatically refresh every 5 seconds
+        const refreshInterval = setInterval(() => {
+            fetchAppointments();
+        }, 5000);
+
+        return () => {
+            isMounted = false;
+            clearInterval(refreshInterval);
+        };
     }, []);
     const handleRegisterDoctor = async (doctorData) => {
         try {
@@ -1199,6 +1217,146 @@ function Doctors() {
           </div>
         )}
       </section>
+
+      
+    {/* Live Waiting Queue Dashboard */}
+    <section className="live-queue-dashboard">
+        <div className="live-queue-header">
+            <div className="live-queue-title-group">
+                <div className="live-queue-title-icon">
+                    <span className="material-symbols-outlined">
+                        monitoring
+                    </span>
+                </div>
+                <div>
+                    <h2>Live Waiting Queue</h2>
+                    <p>Real-time patient check-in and consultation overview</p>
+                </div>
+            </div>
+
+            <div className="live-queue-date">
+                <span className="material-symbols-outlined">
+                    calendar_month
+                </span>
+                {new Date().toLocaleDateString('en-GB')}
+                <span className="live-queue-live-dot"></span>
+                LIVE
+            </div>
+        </div>
+
+        <div className="live-queue-cards">
+            <div className="live-queue-card waiting">
+                <div className="live-queue-card-top">
+                    <div className="live-queue-icon">
+                        <span className="material-symbols-outlined">
+                            groups
+                        </span>
+                    </div>
+                    <span className="live-queue-status-label">
+                        Awaiting
+                    </span>
+                </div>
+                <div className="live-queue-card-bottom">
+                    <div>
+                        <span className="live-queue-label">Waiting Patients</span>
+                        <strong>
+                            {todayAppointments.filter(
+                                (appointment) =>
+                                    appointment.checkInTime &&
+                                    appointment.status === 'Confirmed'
+                            ).length}
+                        </strong>
+                    </div>
+                    <span className="live-queue-card-caption">
+                        Patients checked in
+                    </span>
+                </div>
+            </div>
+
+            <div className="live-queue-card in-progress">
+                <div className="live-queue-card-top">
+                    <div className="live-queue-icon">
+                        <span className="material-symbols-outlined">
+                            stethoscope
+                        </span>
+                    </div>
+                    <span className="live-queue-status-label">
+                        Active
+                    </span>
+                </div>
+                <div className="live-queue-card-bottom">
+                    <div>
+                        <span className="live-queue-label">In Consultation</span>
+                        <strong>
+                            {todayAppointments.filter(
+                                (appointment) =>
+                                    appointment.status === 'In Progress'
+                            ).length}
+                        </strong>
+                    </div>
+                    <span className="live-queue-card-caption">
+                        Currently consulting
+                    </span>
+                </div>
+            </div>
+
+            <div className="live-queue-card completed">
+                <div className="live-queue-card-top">
+                    <div className="live-queue-icon">
+                        <span className="material-symbols-outlined">
+                            task_alt
+                        </span>
+                    </div>
+                    <span className="live-queue-status-label">
+                        Finished
+                    </span>
+                </div>
+                <div className="live-queue-card-bottom">
+                    <div>
+                        <span className="live-queue-label">Completed Patients</span>
+                        <strong>
+                            {todayAppointments.filter(
+                                (appointment) =>
+                                    appointment.status === 'Completed'
+                            ).length}
+                        </strong>
+                    </div>
+                    <span className="live-queue-card-caption">
+                        Consultations completed
+                    </span>
+                </div>
+            </div>
+
+            <div className="live-queue-card next-queue">
+                <div className="live-queue-card-top">
+                    <div className="live-queue-icon">
+                        <span className="material-symbols-outlined">
+                            confirmation_number
+                        </span>
+                    </div>
+                    <span className="live-queue-status-label">
+                        Upcoming
+                    </span>
+                </div>
+                <div className="live-queue-card-bottom">
+                    <div>
+                        <span className="live-queue-label">Next Queue Number</span>
+                        <strong>
+                            {Math.max(
+                                0,
+                                ...todayAppointments
+                                    .map((appointment) => appointment.queueNumber || 0)
+                            ) + 1}
+                        </strong>
+                    </div>
+                    <span className="live-queue-card-caption">
+                        Next available number
+                    </span>
+                </div>
+            </div>
+        </div>
+    </section>
+
 
 
       {/* Appointment Queue & Triage Management */}
