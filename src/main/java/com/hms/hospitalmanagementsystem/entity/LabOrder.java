@@ -43,6 +43,7 @@ public class LabOrder {
     private String resultUnit;
     private String referenceRange;
     private String resultRemarks;
+    private String resultFlag = "Unclassified";
     private String reviewedBy;
     private LocalDateTime resultEnteredAt;
     private LocalDateTime signedOffAt;
@@ -133,6 +134,14 @@ public class LabOrder {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public String getResultFlag() {
+        return resultFlag;
+    }
+
+    public void setResultFlag(String resultFlag) {
+        this.resultFlag = resultFlag;
     }
 
     public String getResult() {

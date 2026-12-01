@@ -89,7 +89,8 @@ public class LabOrderService {
             String result,
             String resultUnit,
             String referenceRange,
-            String resultRemarks
+            String resultRemarks,
+            String resultFlag
     ) {
         LabOrder labOrder = labOrderRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -102,6 +103,7 @@ public class LabOrderService {
         }
 
         labOrder.setResult(result);
+        labOrder.setResultFlag(resultFlag);
         labOrder.setResultUnit(resultUnit);
         labOrder.setReferenceRange(referenceRange);
         labOrder.setResultRemarks(resultRemarks);

@@ -57,6 +57,7 @@ public class LabOrderController {
         private String resultUnit;
         private String referenceRange;
         private String resultRemarks;
+        private String resultFlag;
 
         public String getResult() {
             return result;
@@ -89,6 +90,14 @@ public class LabOrderController {
         public void setResultRemarks(String resultRemarks) {
             this.resultRemarks = resultRemarks;
         }
+
+        public String getResultFlag() {
+            return resultFlag;
+        }
+
+        public void setResultFlag(String resultFlag) {
+            this.resultFlag = resultFlag;
+        }
     }
 
     @PutMapping("/{id}/result")
@@ -102,7 +111,8 @@ public class LabOrderController {
                         request.getResult(),
                         request.getResultUnit(),
                         request.getReferenceRange(),
-                        request.getResultRemarks()
+                        request.getResultRemarks(),
+                        request.getResultFlag()
                 )
         );
     }

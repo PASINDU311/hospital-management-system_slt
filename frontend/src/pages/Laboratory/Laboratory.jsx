@@ -57,7 +57,8 @@ function Laboratory() {
             result: '',
             resultUnit: '',
             referenceRange: '',
-            resultRemarks: ''
+            resultRemarks: '',
+            resultFlag: 'Unclassified'
         })
 
         
@@ -408,6 +409,12 @@ function Laboratory() {
             ).length
         }
 
+        const criticalLabOrders = labOrders.filter(
+            (order) =>
+                order.resultFlag === 'Critical' &&
+                order.result
+        )
+
   return (
     <main className="laboratory-page">
       <div className="laboratory-header">
@@ -458,19 +465,25 @@ function Laboratory() {
             <section className="lab-summary-grid">
                 <div className="lab-summary-card">
                 <span>Total Tests Processed</span>
-                <h2>384</h2>
+                <h2>
+                    {labOrders.filter(order => order.status === 'Completed').length}
+                </h2>
                 <small>↑ 12% vs avg</small>
                 </div>
 
                 <div className="lab-summary-card">
                 <span>Pending Collection</span>
-                <h2>28</h2>
+                <h2>
+                    {labOrders.filter(order => order.status === 'Pending Collection').length}
+                </h2>
                 <small>Draw requests</small>
                 </div>
 
                 <div className="lab-summary-card">
                 <span>In-Analysis Assays</span>
-                <h2>46</h2>
+                <h2>
+                    {labOrders.filter(order => order.status === 'In Analysis').length}
+                </h2>
                 <small>Across 6 Analyzers</small>
                 </div>
 
@@ -616,7 +629,8 @@ function Laboratory() {
                                                         result: '',
                                                         resultUnit: '',
                                                         referenceRange: '',
-                                                        resultRemarks: ''
+                                                        resultRemarks: '',
+                                                        resultFlag: 'Unclassified'
                                                     })
                                                     setIsResultModalOpen(true)
                                                 }}
@@ -738,86 +752,63 @@ function Laboratory() {
 
             <section className="lab-critical-panel">
                 <div className="lab-critical-header">
-                <strong>⚠ CRITICAL PANIC VALUE REQUIRING IMMEDIATE ESCALATION</strong>
-                <span>STAT</span>
+                    <strong>⚠ CRITICAL PANIC VALUE REQUIRING IMMEDIATE ESCALATION</strong>
+                    <span>CRITICAL</span>
                 </div>
 
                 <div className="lab-critical-content">
-                <div className="lab-patient-info">
-                    <div>
-                    <h3>Robert Langdon</h3>
-                    <p>MRN-6520 • ICU Bed 04 • 61y Male</p>
-                    <small>Attending: Dr. Sarah Jenkins (Cardiology)</small>
-                    </div>
+                    {criticalLabOrders.length > 0 ? (
+                        criticalLabOrders.map((order) => (
+                            <div className="lab-critical-content" key={order.id}>
+                                <div className="lab-patient-info">
+                                    <div>
+                                        <h3>{order.patient}</h3>
+                                        <p>{order.mrn}</p>
+                                        <small>Requesting Doctor: {order.doctor}</small>
+                                    </div>
+                                    <strong>{order.specimen}</strong>
+                                </div>
 
-                    <strong>#SPEC-99412</strong>
-                </div>
+                                <div className="lab-analyte-heading">
+                                    <strong>Critical Laboratory Result</strong>
+                                    <span>⚠ IMMEDIATE REVIEW REQUIRED</span>
+                                </div>
 
-                <div className="lab-barcode-section">
-                    <div>
-                    <span>Specimen Accession Barcode:</span>
-                    <small>Collection: 10:14 AM • Phleb: Nurse M. Gable</small>
-                    </div>
+                                <div className="lab-analyte-result">
+                                    <div>
+                                        <strong>{order.test}</strong>
+                                        <span>CRITICAL</span>
+                                    </div>
 
-                    <div className="lab-barcode">
-                    || ||| || |||| ||| || || ||| ||||
-                    </div>
+                                    <div className="lab-result-value">
+                                        <strong>{order.result}</strong>
+                                        <span>{order.resultUnit}</span>
+                                        <div>
+                                            <small>REFERENCE RANGE</small>
+                                            <strong>{order.referenceRange || 'Not provided'}</strong>
+                                        </div>
+                                    </div>
 
-                    <small>BARCODE: #99412-TROPONIN-STAT</small>
-                </div>
+                                    <small>
+                                        Remarks: {order.resultRemarks || 'No remarks'}
+                                    </small>
+                                </div>
 
-                <div className="lab-analyte-heading">
-                    <strong>Analyte Measurement</strong>
-                    <span>⊕ +1,800% Sudden Spike</span>
-                </div>
-
-                <div className="lab-analyte-result">
-                    <div>
-                    <strong>Cardiac Troponin I (hs-cTnI)</strong>
-                    <span>ALERT HIGH</span>
-                    </div>
-
-                    <div className="lab-result-value">
-                    <strong>3.42</strong>
-                    <span>ng/mL</span>
-
-                    <div>
-                        <small>REF. NORMAL RANGE</small>
-                        <strong>Under 0.04 ng/mL</strong>
-                    </div>
-                    </div>
-
-                    <small>Prior Value (07:15 AM): 0.18 ng/mL</small>
-                </div>
-
-                <div className="lab-delta-alert">
-                    <strong>⚠ Delta-Check Trigger: Acute Myocardial Infarction Marker</strong>
-                    <p>
-                    Troponin surge exceeded clinical rule-out threshold of 0.05 ng/mL.
-                    Protocol requires immediate verbal read-back to ICU team.
-                    </p>
-                </div>
-
-                <div className="lab-clinical-notes">
-                    <label htmlFor="lab-signoff-notes">
-                    Pathology / Clinical Sign-off Remarks
-                    </label>
-
-                    <textarea
-                    id="lab-signoff-notes"
-                    rows="3"
-                    placeholder="Enter clinical sign-off remarks..."
-                    />
-                </div>
-
-                <button type="button" className="lab-authorize-button">
-                    🛡 Authorize & Push Result to EMR
-                </button>
-
-                <div className="lab-critical-actions">
-                    <button type="button">↻ Reflex / Repeat</button>
-                    <button type="button">▤ Re-print Label</button>
-                </div>
+                                <div className="lab-delta-alert">
+                                    <strong>⚠ Critical Result Alert</strong>
+                                    <p>
+                                        This result has been classified as Critical.
+                                        Please review and follow the hospital's
+                                        critical-value escalation protocol.
+                                    </p>
+                                </div>
+                            </div>
+                        ))
+                    ) : (
+                        <p className="lab-message">
+                            No critical laboratory results currently available.
+                        </p>
+                    )}
                 </div>
             </section>
 
@@ -1141,6 +1132,25 @@ function Laboratory() {
                                 />
                             </label>
 
+                            <label>
+                                Result Classification
+                                <select
+                                    value={labResult.resultFlag}
+                                    onChange={(event) =>
+                                        setLabResult({
+                                            ...labResult,
+                                            resultFlag: event.target.value
+                                        })
+                                    }
+                                    required
+                                >
+                                    <option value="Unclassified">Unclassified</option>
+                                    <option value="Normal">Normal</option>
+                                    <option value="Abnormal">Abnormal</option>
+                                    <option value="Critical">Critical</option>
+                                </select>
+                            </label>
+
                             <div className="lab-modal-actions">
                                 <button
                                     type="button"
@@ -1236,6 +1246,10 @@ function Laboratory() {
                             <p>
                                 <strong>Remarks:</strong>{' '}
                                 {selectedLabOrder.resultRemarks || 'No remarks'}
+                            </p>
+                            <p>
+                                <strong>Result Classification:</strong>{' '}
+                                {selectedLabOrder.resultFlag || 'Unclassified'}
                             </p>
                             <p>
                                 <strong>Reviewed By:</strong>{' '}
