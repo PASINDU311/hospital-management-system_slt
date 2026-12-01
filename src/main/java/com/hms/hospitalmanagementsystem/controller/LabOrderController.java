@@ -117,6 +117,31 @@ public class LabOrderController {
         );
     }
 
+    public static class CriticalAcknowledgementRequest {
+        private String acknowledgedBy;
+
+        public String getAcknowledgedBy() {
+            return acknowledgedBy;
+        }
+
+        public void setAcknowledgedBy(String acknowledgedBy) {
+            this.acknowledgedBy = acknowledgedBy;
+        }
+    }
+
+    @PutMapping("/{id}/acknowledge-critical")
+    public ResponseEntity<LabOrder> acknowledgeCriticalAlert(
+            @PathVariable Long id,
+            @RequestBody CriticalAcknowledgementRequest request
+    ) {
+        return ResponseEntity.ok(
+                labOrderService.acknowledgeCriticalAlert(
+                        id,
+                        request.getAcknowledgedBy()
+                )
+        );
+    }
+
     public static class LabSignOffRequest {
         private String reviewedBy;
 
@@ -139,6 +164,15 @@ public class LabOrderController {
                         id,
                         request.getReviewedBy()
                 )
+        );
+    }
+
+    @GetMapping("/{id}/tat")
+    public ResponseEntity<LabOrderTatResponse> getLabOrderTat(
+            @PathVariable Long id
+    ) {
+        return ResponseEntity.ok(
+                labOrderService.getLabOrderTat(id)
         );
     }
 }

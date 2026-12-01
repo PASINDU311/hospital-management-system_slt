@@ -39,11 +39,15 @@ public class LabOrder {
     private String action = "Collect";
 
     private LocalDateTime createdAt;
+    private LocalDateTime collectedAt;
+    private LocalDateTime processingStartedAt;
     private String result;
     private String resultUnit;
     private String referenceRange;
     private String resultRemarks;
     private String resultFlag = "Unclassified";
+    private String criticalAcknowledgedBy;
+    private java.time.LocalDateTime criticalAcknowledgedAt;
     private String reviewedBy;
     private LocalDateTime resultEnteredAt;
     private LocalDateTime signedOffAt;
@@ -136,6 +140,22 @@ public class LabOrder {
         return createdAt;
     }
 
+    public LocalDateTime getCollectedAt() {
+        return collectedAt;
+    }
+
+    public void setCollectedAt(LocalDateTime collectedAt) {
+        this.collectedAt = collectedAt;
+    }
+
+    public LocalDateTime getProcessingStartedAt() {
+        return processingStartedAt;
+    }
+
+    public void setProcessingStartedAt(LocalDateTime processingStartedAt) {
+        this.processingStartedAt = processingStartedAt;
+    }
+
     public String getResultFlag() {
         return resultFlag;
     }
@@ -198,5 +218,21 @@ public class LabOrder {
 
     public void setSignedOffAt(LocalDateTime signedOffAt) {
         this.signedOffAt = signedOffAt;
+    }
+
+    public String getCriticalAcknowledgedBy() {
+        return criticalAcknowledgedBy;
+    }
+
+    public void setCriticalAcknowledgedBy(String criticalAcknowledgedBy) {
+        this.criticalAcknowledgedBy = criticalAcknowledgedBy;
+    }
+
+    public java.time.LocalDateTime getCriticalAcknowledgedAt() {
+        return criticalAcknowledgedAt;
+    }
+
+    public void setCriticalAcknowledgedAt(java.time.LocalDateTime criticalAcknowledgedAt) {
+        this.criticalAcknowledgedAt = criticalAcknowledgedAt;
     }
 }

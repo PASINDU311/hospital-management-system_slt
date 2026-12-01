@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.hms.hospitalmanagementsystem.controller.LabOrderTatResponse;
+
 import java.util.List;
 
 @Service
@@ -62,6 +64,7 @@ public class LabOrderService {
         }
 
         labOrder.setStatus("Collected");
+        labOrder.setCollectedAt(java.time.LocalDateTime.now());
         labOrder.setAction("Process");
 
         return labOrderRepository.save(labOrder);
@@ -79,6 +82,7 @@ public class LabOrderService {
         }
 
         labOrder.setStatus("In Analysis");
+        labOrder.setProcessingStartedAt(java.time.LocalDateTime.now());
         labOrder.setAction("Sign-off");
 
         return labOrderRepository.save(labOrder);
@@ -131,5 +135,92 @@ public class LabOrderService {
         labOrder.setAction("Completed");
 
         return labOrderRepository.save(labOrder);
+    }
+
+    public LabOrder acknowledgeCriticalAlert(Long id, String acknowledgedBy) {
+
+        LabOrder labOrder = labOrderRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Lab order not found"));
+
+        if (!"Critical".equals(labOrder.getResultFlag())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Only critical laboratory results can be acknowledged");
+        }
+
+        if (labOrder.getCriticalAcknowledgedAt() != null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Critical alert has already been acknowledged");
+        }
+
+        if (acknowledgedBy == null || acknowledgedBy.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Acknowledged by name is required");
+        }
+
+        labOrder.setCriticalAcknowledgedBy(acknowledgedBy.trim());
+        labOrder.setCriticalAcknowledgedAt(java.time.LocalDateTime.now());
+
+        return labOrderRepository.save(labOrder);
+    }
+
+    public long calculateTotalTatMinutes(LabOrder labOrder) {
+        if (labOrder.getCreatedAt() == null ||
+                labOrder.getSignedOffAt() == null) {
+            return 0;
+        }
+
+        return java.time.Duration.between(
+                labOrder.getCreatedAt(),
+                labOrder.getSignedOffAt()
+        ).toMinutes();
+    }
+
+    public long calculateCollectionTatMinutes(LabOrder labOrder) {
+        if (labOrder.getCollectedAt() == null ||
+                labOrder.getProcessingStartedAt() == null) {
+            return 0;
+        }
+
+        return java.time.Duration.between(
+                labOrder.getCollectedAt(),
+                labOrder.getProcessingStartedAt()
+        ).toMinutes();
+    }
+
+    public long calculateSignOffTatMinutes(LabOrder labOrder) {
+        if (labOrder.getResultEnteredAt() == null ||
+                labOrder.getSignedOffAt() == null) {
+            return 0;
+        }
+
+        return java.time.Duration.between(
+                labOrder.getResultEnteredAt(),
+                labOrder.getSignedOffAt()
+        ).toMinutes();
+    }
+
+    public LabOrderTatResponse getLabOrderTat(Long id) {
+
+        LabOrder labOrder = getLabOrderById(id);
+
+        return new LabOrderTatResponse(
+                labOrder.getId(),
+                labOrder.getPatient(),
+                labOrder.getSpecimen(),
+                labOrder.getTest(),
+                labOrder.getStatus(),
+                labOrder.getCreatedAt(),
+                labOrder.getCollectedAt(),
+                labOrder.getProcessingStartedAt(),
+                labOrder.getResultEnteredAt(),
+                labOrder.getSignedOffAt(),
+                calculateTotalTatMinutes(labOrder),
+                calculateCollectionTatMinutes(labOrder),
+                calculateSignOffTatMinutes(labOrder)
+        );
     }
 }

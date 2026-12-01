@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import './Laboratory.css'
 import { api } from '../../services/api'
 
+
+
 function Laboratory() {
         const [searchTerm, setSearchTerm] = useState('')
         const [selectedDivision, setSelectedDivision] = useState('All Divisions')
@@ -46,10 +48,26 @@ function Laboratory() {
         })
 
         const [labOrders, setLabOrders] = useState([])
+        const [qcLogs, setQcLogs] = useState([])
+
+        const [isQCModalOpen, setIsQCModalOpen] = useState(false)
+
+        const [newQCLog, setNewQCLog] = useState({
+            analyzerName: '',
+            testName: '',
+            controlLevel: '',
+            expectedValue: '',
+            observedValue: '',
+            unit: '',
+            qcStatus: 'Unclassified',
+            performedBy: ''
+        })
+
         const [isLoading, setIsLoading] = useState(true)
         const [error, setError] = useState('')
         const [isResultModalOpen, setIsResultModalOpen] = useState(false)
         const [isSignOffModalOpen, setIsSignOffModalOpen] = useState(false)
+        const [isCriticalAckModalOpen, setIsCriticalAckModalOpen] = useState(false)
         const [isViewResultModalOpen, setIsViewResultModalOpen] = useState(false)
         const [pathologistName, setPathologistName] = useState('')
         const [selectedLabOrder, setSelectedLabOrder] = useState(null)
@@ -97,6 +115,10 @@ function Laboratory() {
             loadLabOrders()
             loadPatients()
             loadDoctors()
+
+            api.get('/lab-qc-logs')
+                .then(data => setQcLogs(data))
+                .catch(error => console.error('Failed to load QC logs:', error))
         }, [])
 
 
@@ -149,6 +171,35 @@ function Laboratory() {
                 } else {
                     setError('Failed to create laboratory order. Please try again.')
                 }
+            }
+        }
+
+        const handleCreateQCLog = async (event) => {
+            event.preventDefault()
+
+            try {
+                const savedQCLog = await api.post('/lab-qc-logs', newQCLog)
+
+                setQcLogs((previousLogs) => [
+                    savedQCLog,
+                    ...previousLogs
+                ])
+
+                setNewQCLog({
+                    analyzerName: '',
+                    testName: '',
+                    controlLevel: '',
+                    expectedValue: '',
+                    observedValue: '',
+                    unit: '',
+                    qcStatus: 'Unclassified',
+                    performedBy: ''
+                })
+
+                setIsQCModalOpen(false)
+            } catch (err) {
+                console.error('Failed to create QC log:', err)
+                alert('Failed to save QC record. Please try again.')
             }
         }
 
@@ -232,6 +283,96 @@ function Laboratory() {
             } catch (err) {
                 setError(err.message || 'Failed to sign off laboratory result')
             }
+        }
+
+        const handleAcknowledgeCritical = (orderId) => {
+            const order = labOrders.find(
+                (item) => item.id === orderId
+            )
+
+            setSelectedLabOrder(order)
+            setPathologistName('')
+            setIsCriticalAckModalOpen(true)
+        }
+
+        const handleSubmitCriticalAcknowledgement = async (event) => {
+            event.preventDefault()
+
+            if (!selectedLabOrder || !pathologistName.trim()) return
+
+            try {
+                const updatedOrder = await api.put(
+                    `/lab-orders/${selectedLabOrder.id}/acknowledge-critical`,
+                    { acknowledgedBy: pathologistName.trim() }
+                )
+
+                setLabOrders((previousOrders) =>
+                    previousOrders.map((order) =>
+                        order.id === updatedOrder.id ? updatedOrder : order
+                    )
+                )
+
+                setIsCriticalAckModalOpen(false)
+                setSelectedLabOrder(null)
+                setPathologistName('')
+                setError('')
+            } catch (err) {
+                setError(err.message || 'Failed to acknowledge critical alert')
+            }
+        }
+
+        const handleExportQCLog = () => {
+            if (qcLogs.length === 0) {
+                alert('No QC records available to export.')
+                return
+            }
+
+            const headers = [
+                'ID',
+                'Analyzer',
+                'Test',
+                'Control Level',
+                'Expected Value',
+                'Observed Value',
+                'Unit',
+                'QC Status',
+                'Performed By',
+                'Performed At'
+            ]
+
+            const rows = qcLogs.map(log => [
+                log.id,
+                log.analyzerName,
+                log.testName,
+                log.controlLevel,
+                log.expectedValue,
+                log.observedValue,
+                log.unit,
+                log.qcStatus,
+                log.performedBy,
+                log.performedAt
+            ])
+
+            const csvContent = [headers, ...rows]
+                .map(row =>
+                    row.map(value =>
+                        `"${String(value ?? '').replace(/"/g, '""')}"`
+                    ).join(',')
+                )
+                .join('\n')
+
+            const blob = new Blob([csvContent], {
+                type: 'text/csv;charset=utf-8;'
+            })
+
+            const url = URL.createObjectURL(blob)
+            const link = document.createElement('a')
+
+            link.href = url
+            link.download = 'laboratory-qc-log.csv'
+            link.click()
+
+            URL.revokeObjectURL(url)
         }
 
         const handlePrintLabResult = () => {
@@ -415,6 +556,54 @@ function Laboratory() {
                 order.result
         )
 
+        const completedLabOrders = labOrders.filter(
+            (order) =>
+                order.status === 'Completed' &&
+                order.signedOffAt
+        )
+
+        const calculateAverageTat = (orders, startField, endField) => {
+            if (orders.length === 0) return 0
+
+            const totalMinutes = orders.reduce((total, order) => {
+                if (!order[startField] || !order[endField]) {
+                    return total
+                }
+
+                const duration =
+                    new Date(order[endField]).getTime() -
+                    new Date(order[startField]).getTime()
+
+                return total + Math.max(0, duration / 60000)
+            }, 0)
+
+            const validOrders = orders.filter(
+                (order) => order[startField] && order[endField]
+            )
+
+            if (validOrders.length === 0) return 0
+
+            return Math.round(totalMinutes / validOrders.length)
+        }
+
+        const averageTotalTat = calculateAverageTat(
+            completedLabOrders,
+            'createdAt',
+            'signedOffAt'
+        )
+
+        const averageCollectionTat = calculateAverageTat(
+            completedLabOrders,
+            'collectedAt',
+            'processingStartedAt'
+        )
+
+        const averageSignOffTat = calculateAverageTat(
+            completedLabOrders,
+            'resultEnteredAt',
+            'signedOffAt'
+        )
+
   return (
     <main className="laboratory-page">
       <div className="laboratory-header">
@@ -436,18 +625,22 @@ function Laboratory() {
         </div>
 
         <div className="laboratory-header-actions">
-          <div className="lis-status">
-            <span className="status-dot"></span>
-            LIS Realtime Bridge: Active
-          </div>
 
-          <button type="button" className="lab-secondary-button">
-            Export QC Log
-          </button>
+            <button
+                type="button"
+                className="lab-secondary-button"
+                onClick={handleExportQCLog}
+            >
+                Export QC Log
+            </button>
 
-          <button type="button" className="lab-secondary-button">
-            Batch Scan Samples
-          </button>
+            <button
+                type="button"
+                className="lab-primary-button"
+                onClick={() => setIsQCModalOpen(true)}
+            >
+                + Add QC Record
+            </button>
 
           <button
                 type="button"
@@ -487,12 +680,34 @@ function Laboratory() {
                 <small>Across 6 Analyzers</small>
                 </div>
 
-                <div className="lab-summary-card">
-                <span>Median STAT TAT</span>
-                <h2>24 <small>min</small></h2>
-                <small>Target: under 30 min</small>
-                </div>
+                
             </section>
+
+            <div className="lab-tat-dashboard">
+                <div className="lab-tat-card">
+                    <h3>Average Total TAT</h3>
+                    <strong>{averageTotalTat} min</strong>
+                    <p>Order Created to Sign-off</p>
+                </div>
+
+                <div className="lab-tat-card">
+                    <h3>Average Collection TAT</h3>
+                    <strong>{averageCollectionTat} min</strong>
+                    <p>Collection to Processing</p>
+                </div>
+
+                <div className="lab-tat-card">
+                    <h3>Average Sign-off TAT</h3>
+                    <strong>{averageSignOffTat} min</strong>
+                    <p>Result Entry to Sign-off</p>
+                </div>
+
+                <div className="lab-tat-card">
+                    <h3>Completed Lab Orders</h3>
+                    <strong>{completedLabOrders.length}</strong>
+                    <p>Orders with signed-off results</p>
+                </div>
+            </div>
 
             <section className="lab-orders-section">
                 <div className="lab-orders-tabs">
@@ -717,49 +932,73 @@ function Laboratory() {
                 </div>
             </section>
 
-            <section className="lab-analyzers-section">
-                <div className="lab-analyzers-heading">
-                <h3>⚙ Connected Automated Analyzers & Calibrations</h3>
-                <span>Levey-Jennings QC Pass Rate: 99.4%</span>
+        
+
+            <section className="lab-qc-section">
+                <div className="lab-qc-heading">
+                    <h3>Laboratory Quality Control Records</h3>
+                    <span>{qcLogs.length} Records</span>
                 </div>
 
-                <div className="lab-analyzers-grid">
-                <div className="lab-analyzer-card">
-                    <strong>Sysmex XN-1000</strong>
-                    <span>Hematology Track A • Cell Counter</span>
-                    <b className="analyzer-ready">READY</b>
-                </div>
+                <div className="lab-table-wrapper">
+                    <table className="lab-orders-table">
+                        <thead>
+                            <tr>
+                                <th>Analyzer</th>
+                                <th>Test</th>
+                                <th>Control Level</th>
+                                <th>Expected Value</th>
+                                <th>Observed Value</th>
+                                <th>QC Status</th>
+                                <th>Performed By</th>
+                                <th>Date & Time</th>
+                            </tr>
+                        </thead>
 
-                <div className="lab-analyzer-card">
-                    <strong>Roche Cobas 8000</strong>
-                    <span>ISE & Clinical Chemistry</span>
-                    <b className="analyzer-calibrating">CALIBRATING</b>
-                </div>
-
-                <div className="lab-analyzer-card">
-                    <strong>Bio-Rad D-100</strong>
-                    <span>HbA1c Hemoglobin Testing</span>
-                    <b className="analyzer-ready">READY</b>
-                </div>
-
-                <div className="lab-analyzer-card">
-                    <strong>Abbott Architect</strong>
-                    <span>Chemiluminescent Immunoassay</span>
-                    <b className="analyzer-active">ACTIVE</b>
-                </div>
+                        <tbody>
+                            {qcLogs.length > 0 ? (
+                                qcLogs.map((log) => (
+                                    <tr key={log.id}>
+                                        <td>{log.analyzerName}</td>
+                                        <td>{log.testName}</td>
+                                        <td>{log.controlLevel}</td>
+                                        <td>{log.expectedValue || 'N/A'}</td>
+                                        <td>{log.observedValue} {log.unit}</td>
+                                        <td>{log.qcStatus}</td>
+                                        <td>{log.performedBy}</td>
+                                        <td>
+                                            {log.performedAt
+                                                ? new Date(log.performedAt).toLocaleString()
+                                                : 'N/A'}
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr>
+                                    <td colSpan="8" style={{ textAlign: 'center' }}>
+                                        No QC records available.
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
                 </div>
             </section>
 
             <section className="lab-critical-panel">
-                <div className="lab-critical-header">
-                    <strong>⚠ CRITICAL PANIC VALUE REQUIRING IMMEDIATE ESCALATION</strong>
-                    <span>CRITICAL</span>
+                <div className="lab-critical-section-heading">
+                    <div>
+                        <h2>Critical Laboratory Results</h2>
+                        <p>Critical results requiring clinical review and acknowledgement</p>
+                    </div>
+                    <span>{criticalLabOrders.length} Critical Orders</span>
                 </div>
 
-                <div className="lab-critical-content">
+                <div className="lab-critical-orders-list">
                     {criticalLabOrders.length > 0 ? (
                         criticalLabOrders.map((order) => (
-                            <div className="lab-critical-content" key={order.id}>
+                            <article className="lab-critical-order-card" key={order.id}>
+
                                 <div className="lab-patient-info">
                                     <div>
                                         <h3>{order.patient}</h3>
@@ -802,7 +1041,49 @@ function Laboratory() {
                                         critical-value escalation protocol.
                                     </p>
                                 </div>
-                            </div>
+
+                                <div className="lab-critical-actions">
+                                    {order.criticalAcknowledgedAt ? (
+                                        <div className="lab-acknowledged-card">
+                                            <div className="lab-acknowledged-heading">
+                                                <span>✓</span>
+                                                <strong>CRITICAL ALERT ACKNOWLEDGED</strong>
+                                            </div>
+
+                                            <div className="lab-acknowledged-details">
+                                                <div>
+                                                    <small>ACKNOWLEDGED BY</small>
+                                                    <strong>{order.criticalAcknowledgedBy}</strong>
+                                                </div>
+
+                                                <div>
+                                                    <small>DATE & TIME</small>
+                                                    <strong>
+                                                        {new Date(order.criticalAcknowledgedAt).toLocaleString(
+                                                            'en-GB',
+                                                            {
+                                                                day: '2-digit',
+                                                                month: 'short',
+                                                                year: 'numeric',
+                                                                hour: '2-digit',
+                                                                minute: '2-digit'
+                                                            }
+                                                        )}
+                                                    </strong>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleAcknowledgeCritical(order.id)}
+                                        >
+                                            Acknowledge Critical Alert
+                                        </button>
+                                    )}
+                                </div>
+
+                            </article>
                         ))
                     ) : (
                         <p className="lab-message">
@@ -812,18 +1093,6 @@ function Laboratory() {
                 </div>
             </section>
 
-            <section className="lab-cold-chain-section">
-                <div className="lab-cold-chain-heading">
-                <h3>❄ Cold-Chain Sample Archive</h3>
-                <strong>Temp: 3.8°C (Optimal)</strong>
-                </div>
-
-                <div className="lab-cold-chain-details">
-                <strong>Assigned Rack: Refrigerated B • Shelf 2 • Tray 09</strong>
-                <span>Holds 72 hrs post-test</span>
-                </div>
-            
-            </section>
 
             {isOrderModalOpen && (
                 <div className="lab-modal-overlay">
@@ -1053,6 +1322,155 @@ function Laboratory() {
                 </div>
             )}
 
+            {isQCModalOpen && (
+                <div className="lab-modal-overlay">
+                    <div className="lab-order-modal">
+                        <h2>Add Laboratory QC Record</h2>
+                        <p>Enter the quality control measurement details.</p>
+
+                        <form
+                            className="lab-order-form"
+                            onSubmit={handleCreateQCLog}
+                        >
+                            <label>
+                                Analyzer Name
+                                <input
+                                    type="text"
+                                    value={newQCLog.analyzerName}
+                                    onChange={(event) =>
+                                        setNewQCLog({
+                                            ...newQCLog,
+                                            analyzerName: event.target.value
+                                        })
+                                    }
+                                    required
+                                />
+                            </label>
+
+                            <label>
+                                Test Name
+                                <input
+                                    type="text"
+                                    value={newQCLog.testName}
+                                    onChange={(event) =>
+                                        setNewQCLog({
+                                            ...newQCLog,
+                                            testName: event.target.value
+                                        })
+                                    }
+                                    required
+                                />
+                            </label>
+
+                            <label>
+                                Control Level
+                                <input
+                                    type="text"
+                                    value={newQCLog.controlLevel}
+                                    onChange={(event) =>
+                                        setNewQCLog({
+                                            ...newQCLog,
+                                            controlLevel: event.target.value
+                                        })
+                                    }
+                                    placeholder="e.g. Level 1"
+                                    required
+                                />
+                            </label>
+
+                            <label>
+                                Expected Value
+                                <input
+                                    type="text"
+                                    value={newQCLog.expectedValue}
+                                    onChange={(event) =>
+                                        setNewQCLog({
+                                            ...newQCLog,
+                                            expectedValue: event.target.value
+                                        })
+                                    }
+                                />
+                            </label>
+
+                            <label>
+                                Observed Value
+                                <input
+                                    type="text"
+                                    value={newQCLog.observedValue}
+                                    onChange={(event) =>
+                                        setNewQCLog({
+                                            ...newQCLog,
+                                            observedValue: event.target.value
+                                        })
+                                    }
+                                    required
+                                />
+                            </label>
+
+                            <label>
+                                Unit
+                                <input
+                                    type="text"
+                                    value={newQCLog.unit}
+                                    onChange={(event) =>
+                                        setNewQCLog({
+                                            ...newQCLog,
+                                            unit: event.target.value
+                                        })
+                                    }
+                                />
+                            </label>
+
+                            <label>
+                                QC Status
+                                <select
+                                    value={newQCLog.qcStatus}
+                                    onChange={(event) =>
+                                        setNewQCLog({
+                                            ...newQCLog,
+                                            qcStatus: event.target.value
+                                        })
+                                    }
+                                    required
+                                >
+                                    <option value="Unclassified">Unclassified</option>
+                                    <option value="Pass">Pass</option>
+                                    <option value="Fail">Fail</option>
+                                </select>
+                            </label>
+
+                            <label>
+                                Performed By
+                                <input
+                                    type="text"
+                                    value={newQCLog.performedBy}
+                                    onChange={(event) =>
+                                        setNewQCLog({
+                                            ...newQCLog,
+                                            performedBy: event.target.value
+                                        })
+                                    }
+                                    required
+                                />
+                            </label>
+
+                            <div className="lab-modal-actions">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsQCModalOpen(false)}
+                                >
+                                    Cancel
+                                </button>
+
+                                <button type="submit">
+                                    Save QC Record
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
             {isResultModalOpen && selectedLabOrder && (
                 <div className="lab-modal-overlay">
                     <div className="lab-order-modal">
@@ -1218,6 +1636,60 @@ function Laboratory() {
 
                                 <button type="submit">
                                     Approve & Sign-off
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {isCriticalAckModalOpen && selectedLabOrder && (
+                <div className="lab-modal-overlay">
+                    <div className="lab-order-modal">
+                        <h2>Critical Alert Acknowledgement</h2>
+
+                        <p>
+                            Confirm that you have reviewed the critical result
+                            and followed the hospital escalation protocol.
+                        </p>
+
+                        <div className="lab-signoff-details">
+                            <p><strong>Patient:</strong> {selectedLabOrder.patient}</p>
+                            <p><strong>Test:</strong> {selectedLabOrder.test}</p>
+                            <p><strong>Result:</strong> {selectedLabOrder.result} {selectedLabOrder.resultUnit}</p>
+                            <p><strong>Specimen:</strong> {selectedLabOrder.specimen}</p>
+                        </div>
+
+                        <form
+                            className="lab-order-form"
+                            onSubmit={handleSubmitCriticalAcknowledgement}
+                        >
+                            <label>
+                                Acknowledged By
+                                <input
+                                    type="text"
+                                    value={pathologistName}
+                                    onChange={(event) =>
+                                        setPathologistName(event.target.value)
+                                    }
+                                    placeholder="Enter your full name"
+                                    required
+                                />
+                            </label>
+
+                            <div className="lab-modal-actions">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsCriticalAckModalOpen(false)
+                                        setSelectedLabOrder(null)
+                                    }}
+                                >
+                                    Cancel
+                                </button>
+
+                                <button type="submit">
+                                    Confirm Acknowledgement
                                 </button>
                             </div>
                         </form>
