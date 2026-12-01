@@ -1102,3 +1102,123 @@
     font-size: 11px;
     color: #7b8993;
 }
+
+/* Pathologist Sign-off Modal */
+
+.lab-signoff-details {
+    background: #f1f8f7;
+    border: 1px solid #d7eae6;
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin: 18px 0;
+}
+
+.lab-signoff-details p {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    padding: 9px 0;
+    border-bottom: 1px solid #dcebe8;
+    color: #52636d;
+    font-size: 13px;
+}
+
+.lab-signoff-details p:last-child {
+    border-bottom: none;
+}
+
+.lab-signoff-details strong {
+    color: #174b50;
+    font-weight: 600;
+}
+
+.lab-signoff-details p:first-child {
+    color: #087f75;
+}
+
+.lab-signoff-details p:nth-child(4) {
+    color: #087f75;
+    font-weight: 600;
+}
+
+.lab-form-error {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 12px 15px;
+    margin: 14px 0;
+    background: #fff1f0;
+    border: 1px solid #f5c2c0;
+    border-left: 4px solid #dc5550;
+    border-radius: 8px;
+    color: #a52d2d;
+}
+
+.lab-form-error strong {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.lab-form-error p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #8f4545;
+}
+
+@page {
+    size: A4 portrait;
+    margin: 12mm;
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 12mm;
+    }
+
+    body {
+        height: 0 !important;
+        overflow: hidden !important;
+    }
+
+    body * {
+        visibility: hidden !important;
+    }
+
+    .lab-modal-overlay,
+    .lab-modal-overlay * {
+        visibility: visible !important;
+    }
+
+    .lab-modal-overlay {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: white !important;
+        overflow: visible !important;
+    }
+
+    .lab-order-modal {
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        max-height: none !important;
+        padding: 10mm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+        overflow: visible !important;
+    }
+
+    .lab-modal-actions {
+        display: none !important;
+    }
+}

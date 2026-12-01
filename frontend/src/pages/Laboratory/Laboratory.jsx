@@ -48,6 +48,17 @@ function Laboratory() {
         const [labOrders, setLabOrders] = useState([])
         const [isLoading, setIsLoading] = useState(true)
         const [error, setError] = useState('')
+        const [isResultModalOpen, setIsResultModalOpen] = useState(false)
+        const [isSignOffModalOpen, setIsSignOffModalOpen] = useState(false)
+        const [isViewResultModalOpen, setIsViewResultModalOpen] = useState(false)
+        const [pathologistName, setPathologistName] = useState('')
+        const [selectedLabOrder, setSelectedLabOrder] = useState(null)
+        const [labResult, setLabResult] = useState({
+            result: '',
+            resultUnit: '',
+            referenceRange: '',
+            resultRemarks: ''
+        })
 
         
         
@@ -125,8 +136,210 @@ function Laboratory() {
                 setError('')
 
             } catch (err) {
-                setError(err.message || 'Failed to create laboratory order')
+                const message = err.message || ''
+
+                if (
+                    message.includes('Specimen ID already exists') ||
+                    message.includes('409')
+                ) {
+                    setError(
+                        'Specimen ID already exists. Please enter a different Specimen ID.'
+                    )
+                } else {
+                    setError('Failed to create laboratory order. Please try again.')
+                }
             }
+        }
+
+        const handleCollectLabOrder = async (orderId) => {
+            try {
+                const updatedOrder = await api.put(
+                    `/lab-orders/${orderId}/collect`
+                )
+
+                setLabOrders((previousOrders) =>
+                    previousOrders.map((order) =>
+                        order.id === orderId ? updatedOrder : order
+                    )
+                )
+
+                setError('')
+            } catch (err) {
+                setError(err.message || 'Failed to collect specimen')
+            }
+        }
+
+        const handleProcessLabOrder = async (orderId) => {
+            try {
+                const updatedOrder = await api.put(
+                    `/lab-orders/${orderId}/process`
+                )
+
+                setLabOrders((previousOrders) =>
+                    previousOrders.map((order) =>
+                        order.id === orderId ? updatedOrder : order
+                    )
+                )
+
+                setError('')
+            } catch (err) {
+                setError(err.message || 'Failed to process specimen')
+            }
+        }
+
+        const handleSaveLabResult = async (event) => {
+            event.preventDefault()
+
+            if (!selectedLabOrder) return
+
+            try {
+                const updatedOrder = await api.put(
+                    `/lab-orders/${selectedLabOrder.id}/result`,
+                    labResult
+                )
+
+                setLabOrders((previousOrders) =>
+                    previousOrders.map((order) =>
+                        order.id === updatedOrder.id ? updatedOrder : order
+                    )
+                )
+
+                setIsResultModalOpen(false)
+                setSelectedLabOrder(null)
+                setError('')
+            } catch (err) {
+                setError(err.message || 'Failed to save laboratory result')
+            }
+        }
+
+        const handleSignOffLabResult = async (orderId, reviewedBy) => {
+            try {
+                const updatedOrder = await api.put(
+                    `/lab-orders/${orderId}/sign-off`,
+                    { reviewedBy }
+                )
+
+                setLabOrders((previousOrders) =>
+                    previousOrders.map((order) =>
+                        order.id === updatedOrder.id ? updatedOrder : order
+                    )
+                )
+
+                setError('')
+                setIsSignOffModalOpen(false)
+                setSelectedLabOrder(null)
+            } catch (err) {
+                setError(err.message || 'Failed to sign off laboratory result')
+            }
+        }
+
+        const handlePrintLabResult = () => {
+            if (!selectedLabOrder) return
+
+            const escapeHtml = (value) =>
+                String(value ?? 'N/A').replace(/[&<>"']/g, (char) => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                })[char])
+
+            const order = selectedLabOrder
+
+            const printWindow = window.open('', '_blank', 'width=900,height=700')
+
+            if (!printWindow) {
+                alert('Please allow pop-ups to print the report.')
+                return
+            }
+
+            const details = [
+                ['Patient', order.patient],
+                ['MRN', order.mrn],
+                ['Specimen', order.specimen],
+                ['Test', order.test],
+                ['Result', `${order.result || 'N/A'} ${order.resultUnit || ''}`],
+                ['Reference Range', order.referenceRange],
+                ['Remarks', order.resultRemarks || 'No remarks'],
+                ['Reviewed By', order.reviewedBy],
+                ['Result Entered', order.resultEnteredAt],
+                ['Signed Off', order.signedOffAt]
+            ]
+
+            printWindow.document.write(`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>Laboratory Result Report</title>
+                    <style>
+                        @page {
+                            size: A4 portrait;
+                            margin: 15mm;
+                        }
+
+                        body {
+                            font-family: Arial, sans-serif;
+                            color: #263b3b;
+                            font-size: 12px;
+                        }
+
+                        h2 {
+                            font-size: 20px;
+                            margin-bottom: 24px;
+                        }
+
+                        .details {
+                            border: 1px solid #ddd;
+                            border-radius: 8px;
+                            padding: 12px;
+                        }
+
+                        .row {
+                            display: flex;
+                            justify-content: space-between;
+                            gap: 20px;
+                            padding: 10px 0;
+                            border-bottom: 1px solid #ddd;
+                        }
+
+                        .row:last-child {
+                            border-bottom: none;
+                        }
+
+                        .label {
+                            font-weight: bold;
+                        }
+
+                        .value {
+                            text-align: right;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <h2>Laboratory Result Details</h2>
+                    <div class="details">
+                        ${details.map(([label, value]) => `
+                            <div class="row">
+                                <span class="label">${escapeHtml(label)}</span>
+                                <span class="value">${escapeHtml(value)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <script>
+                        window.onafterprint = () => {
+                            window.close()
+                        }
+
+                        window.onload = () => {
+                            window.print()
+                        }
+                    <\/script>
+                </body>
+                </html>
+            `)
+
+            printWindow.document.close()
         }
 
 
@@ -232,7 +445,10 @@ function Laboratory() {
           <button
                 type="button"
                 className="lab-primary-button"
-                onClick={() => setIsOrderModalOpen(true)}
+                onClick={() => {
+                    setError('')
+                    setIsOrderModalOpen(true)
+                }}
                 >
                 + New Lab Test Order
             </button>
@@ -348,9 +564,7 @@ function Laboratory() {
                         <p className="lab-message">Loading laboratory orders...</p>
                     )}
 
-                    {error && (
-                        <p className="lab-error">{error}</p>
-                    )}
+                    
                     <table className="lab-orders-table">
                         <thead>
                             <tr>
@@ -379,7 +593,60 @@ function Laboratory() {
                                     <td>{order.doctor}</td>
                                     <td>{order.status}</td>
                                     <td>
-                                    <button type="button">{order.action}</button>
+                                        {order.status === 'Pending Collection' ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleCollectLabOrder(order.id)}
+                                            >
+                                                Collect
+                                            </button>
+                                        ) : order.status === 'Collected' ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleProcessLabOrder(order.id)}
+                                            >
+                                                Process
+                                            </button>
+                                        ) : order.status === 'In Analysis' ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setSelectedLabOrder(order)
+                                                    setLabResult({
+                                                        result: '',
+                                                        resultUnit: '',
+                                                        referenceRange: '',
+                                                        resultRemarks: ''
+                                                    })
+                                                    setIsResultModalOpen(true)
+                                                }}
+                                            >
+                                                Enter Result
+                                            </button>
+                                        ) : order.status === 'Completed' ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setSelectedLabOrder(order)
+                                                    setIsViewResultModalOpen(true)
+                                                }}
+                                            >
+                                                View Result
+                                            </button>
+                                        ) : order.status === 'Awaiting Sign-off' ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setSelectedLabOrder(order)
+                                                    setPathologistName('')
+                                                    setIsSignOffModalOpen(true)
+                                                }}
+                                            >
+                                                Sign-off
+                                            </button>
+                                        ) : (
+                                            <span>{order.action}</span>
+                                        )}
                                     </td>
                                 </tr>
                                 ))
@@ -572,6 +839,13 @@ function Laboratory() {
                     <div className="lab-order-modal">
                     <h2>New Lab Test Order</h2>
                     <p>Enter the details to create a new laboratory order.</p>
+
+                    {error && (
+                        <div className="lab-form-error">
+                            <strong>⚠ Specimen ID Already Exists</strong>
+                            <p>{error}</p>
+                        </div>
+                    )}
 
                     <form
                         className="lab-order-form"
@@ -784,6 +1058,217 @@ function Laboratory() {
                         </button>
                         </div>
                     </form>
+                    </div>
+                </div>
+            )}
+
+            {isResultModalOpen && selectedLabOrder && (
+                <div className="lab-modal-overlay">
+                    <div className="lab-order-modal">
+                        <h2>Enter Laboratory Result</h2>
+
+                        <p>
+                            Patient: {selectedLabOrder.patient}
+                            <br />
+                            Test: {selectedLabOrder.test}
+                            <br />
+                            Specimen: {selectedLabOrder.specimen}
+                        </p>
+
+                        <form
+                            className="lab-order-form"
+                            onSubmit={handleSaveLabResult}
+                        >
+                            <label>
+                                Test Result
+                                <input
+                                    type="text"
+                                    value={labResult.result}
+                                    onChange={(event) =>
+                                        setLabResult({
+                                            ...labResult,
+                                            result: event.target.value
+                                        })
+                                    }
+                                    placeholder="Enter test result"
+                                    required
+                                />
+                            </label>
+
+                            <label>
+                                Result Unit
+                                <input
+                                    type="text"
+                                    value={labResult.resultUnit}
+                                    onChange={(event) =>
+                                        setLabResult({
+                                            ...labResult,
+                                            resultUnit: event.target.value
+                                        })
+                                    }
+                                    placeholder="e.g. mg/dL"
+                                    required
+                                />
+                            </label>
+
+                            <label>
+                                Reference Range
+                                <input
+                                    type="text"
+                                    value={labResult.referenceRange}
+                                    onChange={(event) =>
+                                        setLabResult({
+                                            ...labResult,
+                                            referenceRange: event.target.value
+                                        })
+                                    }
+                                    placeholder="e.g. 70–100 mg/dL"
+                                    required
+                                />
+                            </label>
+
+                            <label>
+                                Result Remarks
+                                <textarea
+                                    value={labResult.resultRemarks}
+                                    onChange={(event) =>
+                                        setLabResult({
+                                            ...labResult,
+                                            resultRemarks: event.target.value
+                                        })
+                                    }
+                                    placeholder="Enter remarks..."
+                                />
+                            </label>
+
+                            <div className="lab-modal-actions">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsResultModalOpen(false)}
+                                >
+                                    Cancel
+                                </button>
+
+                                <button type="submit">
+                                    Save Result
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {isSignOffModalOpen && selectedLabOrder && (
+                <div className="lab-modal-overlay">
+                    <div className="lab-order-modal">
+                        <h2>Pathologist Sign-off</h2>
+
+                        <p>
+                            Review and approve the laboratory result.
+                        </p>
+
+                        <div className="lab-signoff-details">
+                            <p><strong>Patient:</strong> {selectedLabOrder.patient}</p>
+                            <p><strong>Specimen:</strong> {selectedLabOrder.specimen}</p>
+                            <p><strong>Test:</strong> {selectedLabOrder.test}</p>
+                            <p><strong>Result:</strong> {selectedLabOrder.result} {selectedLabOrder.resultUnit}</p>
+                            <p><strong>Reference Range:</strong> {selectedLabOrder.referenceRange}</p>
+                        </div>
+
+                        <form
+                            className="lab-order-form"
+                            onSubmit={(event) => {
+                                event.preventDefault()
+                                handleSignOffLabResult(
+                                    selectedLabOrder.id,
+                                    pathologistName.trim()
+                                )
+                            }}
+                        >
+                            <label>
+                                Pathologist Name
+                                <input
+                                    type="text"
+                                    placeholder="Enter pathologist name"
+                                    value={pathologistName}
+                                    onChange={(event) =>
+                                        setPathologistName(event.target.value)
+                                    }
+                                    required
+                                />
+                            </label>
+
+                            <div className="lab-modal-actions">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsSignOffModalOpen(false)}
+                                >
+                                    Cancel
+                                </button>
+
+                                <button type="submit">
+                                    Approve & Sign-off
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {isViewResultModalOpen && selectedLabOrder && (
+                <div className="lab-modal-overlay">
+                    <div className="lab-order-modal">
+                        <h2>Laboratory Result Details</h2>
+
+                        <div className="lab-signoff-details">
+                            <p><strong>Patient:</strong> {selectedLabOrder.patient}</p>
+                            <p><strong>MRN:</strong> {selectedLabOrder.mrn}</p>
+                            <p><strong>Specimen:</strong> {selectedLabOrder.specimen}</p>
+                            <p><strong>Test:</strong> {selectedLabOrder.test}</p>
+                            <p>
+                                <strong>Result:</strong>{' '}
+                                {selectedLabOrder.result} {selectedLabOrder.resultUnit}
+                            </p>
+                            <p>
+                                <strong>Reference Range:</strong>{' '}
+                                {selectedLabOrder.referenceRange}
+                            </p>
+                            <p>
+                                <strong>Remarks:</strong>{' '}
+                                {selectedLabOrder.resultRemarks || 'No remarks'}
+                            </p>
+                            <p>
+                                <strong>Reviewed By:</strong>{' '}
+                                {selectedLabOrder.reviewedBy}
+                            </p>
+                            <p>
+                                <strong>Result Entered:</strong>{' '}
+                                {selectedLabOrder.resultEnteredAt || 'N/A'}
+                            </p>
+                            <p>
+                                <strong>Signed Off:</strong>{' '}
+                                {selectedLabOrder.signedOffAt || 'N/A'}
+                            </p>
+                        </div>
+
+                        <div className="lab-modal-actions">
+                            <button
+                                type="button"
+                                onClick={handlePrintLabResult}
+                            >
+                                Print Report
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIsViewResultModalOpen(false)
+                                    setSelectedLabOrder(null)
+                                }}
+                            >
+                                Close
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}

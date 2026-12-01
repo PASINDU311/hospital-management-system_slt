@@ -39,6 +39,13 @@ public class LabOrder {
     private String action = "Collect";
 
     private LocalDateTime createdAt;
+    private String result;
+    private String resultUnit;
+    private String referenceRange;
+    private String resultRemarks;
+    private String reviewedBy;
+    private LocalDateTime resultEnteredAt;
+    private LocalDateTime signedOffAt;
 
     public LabOrder() {
     }
@@ -126,5 +133,61 @@ public class LabOrder {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public String getResult() {
+        return result;
+    }
+
+    public void setResult(String result) {
+        this.result = result;
+    }
+
+    public String getResultUnit() {
+        return resultUnit;
+    }
+
+    public void setResultUnit(String resultUnit) {
+        this.resultUnit = resultUnit;
+    }
+
+    public String getReferenceRange() {
+        return referenceRange;
+    }
+
+    public void setReferenceRange(String referenceRange) {
+        this.referenceRange = referenceRange;
+    }
+
+    public String getResultRemarks() {
+        return resultRemarks;
+    }
+
+    public void setResultRemarks(String resultRemarks) {
+        this.resultRemarks = resultRemarks;
+    }
+
+    public String getReviewedBy() {
+        return reviewedBy;
+    }
+
+    public void setReviewedBy(String reviewedBy) {
+        this.reviewedBy = reviewedBy;
+    }
+
+    public LocalDateTime getResultEnteredAt() {
+        return resultEnteredAt;
+    }
+
+    public void setResultEnteredAt(LocalDateTime resultEnteredAt) {
+        this.resultEnteredAt = resultEnteredAt;
+    }
+
+    public LocalDateTime getSignedOffAt() {
+        return signedOffAt;
+    }
+
+    public void setSignedOffAt(LocalDateTime signedOffAt) {
+        this.signedOffAt = signedOffAt;
     }
 }
