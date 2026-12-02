@@ -99,6 +99,13 @@ public class MedicineBatchService {
                 LocalDate.now().plusDays(30));
     }
 
+    public List<MedicineBatch> getExpiredBatches() {
+        return batchRepository.findByExpiryDateBeforeAndAvailableQuantityGreaterThan(
+                LocalDate.now(),
+                0
+        );
+    }
+
     public List<MedicineBatch> getOutOfStockBatches() {
         return batchRepository.findByAvailableQuantityLessThanEqual(0);
     }

@@ -124,6 +124,9 @@ function Pharmacy() {
     ])
 
     const [medicineBatches, setMedicineBatches] = useState([]);
+    const [lowStockBatches, setLowStockBatches] = useState([]);
+    const [expiringBatches, setExpiringBatches] = useState([]);
+    const [expiredBatches, setExpiredBatches] = useState([]);
 
     const [toast, setToast] = useState(null);
     const [batchNumberError, setBatchNumberError] = useState('');
@@ -162,6 +165,50 @@ function Pharmacy() {
         };
 
         loadMedicineBatches();
+    }, []);
+
+    useEffect(() => {
+        const loadLowStockBatches = async () => {
+            try {
+                const data = await api.get('/medicine-batches/low-stock');
+                console.log('Low stock batches:', data);
+                setLowStockBatches(data);
+            } catch (error) {
+                console.error('Failed to load low stock batches:', error);
+                showToast('Failed to load low stock batches.', 'error');
+            }
+        };
+
+        loadLowStockBatches();
+    }, []);
+
+    useEffect(() => {
+        const loadExpiringBatches = async () => {
+            try {
+                const data = await api.get('/medicine-batches/expiring');
+                console.log('Expiring batches:', data);
+                setExpiringBatches(data);
+            } catch (error) {
+                console.error('Failed to load expiring batches:', error);
+                showToast('Failed to load expiring batches.', 'error');
+            }
+        };
+
+        loadExpiringBatches();
+    }, []);
+
+    useEffect(() => {
+        const loadExpiredBatches = async () => {
+            try {
+                const data = await api.get('/medicine-batches/expired');
+                setExpiredBatches(data);
+            } catch (error) {
+                console.error('Failed to load expired batches:', error);
+                showToast('Failed to load expired batches.', 'error');
+            }
+        };
+
+        loadExpiredBatches();
     }, []);
 
     useEffect(() => {
@@ -782,7 +829,17 @@ function Pharmacy() {
 
             <div className="pharmacy-summary-card alert-card">
                 <span>Stock Alert Triggers</span>
-                <h2>17 <small>SKUs Depleted/Low</small></h2>
+                <h2>
+                    {lowStockBatches.length}
+                    <small> Low Stock Batches</small>
+                </h2>
+                <div>
+                    <span>Expired Stock Alerts</span>
+                    <h2>
+                        {expiredBatches.length}
+                        <small> Expired Batches</small>
+                    </h2>
+                </div>
                 <p>3 Critical Zero Stock Items</p>
             </div>
 
@@ -925,61 +982,95 @@ function Pharmacy() {
             {activeTab === 'expiring' && (
                 <div className="pharmacy-stock-section">
                     <div className="pharmacy-stock-heading">
-                    <h2>Expiring Batches & Product Recalls</h2>
-                    <span>18 Batches Under Review</span>
+                        <h2>Expiring Batches & Product Recalls</h2>
+                        <span>{expiringBatches.length} Batches Under Review</span>
                     </div>
 
                     <div className="pharmacy-table-wrapper">
-                    <table className="pharmacy-stock-table">
-                        <thead>
-                        <tr>
-                            <th>Medicine</th>
-                            <th>Batch Number</th>
-                            <th>Expiry Date</th>
-                            <th>Available Stock</th>
-                            <th>Risk Level</th>
-                            <th>Action</th>
-                        </tr>
-                        </thead>
+                        <table className="pharmacy-stock-table">
+                            <thead>
+                                <tr>
+                                    <th>Medicine</th>
+                                    <th>Batch Number</th>
+                                    <th>Expiry Date</th>
+                                    <th>Available Stock</th>
+                                    <th>Risk Level</th>
+                                </tr>
+                            </thead>
 
-                        <tbody>
-                        <tr>
-                            <td>Norepinephrine 4mg/4mL</td>
-                            <td>NE-8902</td>
-                            <td>Expires in 18 days</td>
-                            <td>2 Amps</td>
-                            <td>
-                            <span className="stock-badge critical">High Risk</span>
-                            </td>
-                            <td>Review Batch</td>
-                        </tr>
-
-                        <tr>
-                            <td>Ceftriaxone 1g IV Vial</td>
-                            <td>B-99214A</td>
-                            <td>Nov 2025</td>
-                            <td>12 Vials</td>
-                            <td>
-                            <span className="stock-badge low">Expiry Review</span>
-                            </td>
-                            <td>Review Batch</td>
-                        </tr>
-
-                        <tr>
-                            <td>Fentanyl Citrate 50mcg/mL</td>
-                            <td>SCH2-7819</td>
-                            <td>Dec 2025</td>
-                            <td>45 Amps</td>
-                            <td>
-                            <span className="stock-badge healthy">Monitor</span>
-                            </td>
-                            <td>View Details</td>
-                        </tr>
-                        </tbody>
-                    </table>
+                            <tbody>
+                                {expiringBatches.length > 0 ? (
+                                    expiringBatches.map((batch) => (
+                                        <tr key={batch.id}>
+                                            <td>{batch.medicine.name}</td>
+                                            <td>{batch.batchNumber}</td>
+                                            <td>{batch.expiryDate}</td>
+                                            <td>{batch.availableQuantity}</td>
+                                            <td>
+                                                <span className="stock-badge low">
+                                                    Expiring Soon
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    <tr>
+                                        <td colSpan="5" className="pharmacy-empty-state">
+                                            No expiring batches found.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             )}
+
+            <div className="pharmacy-stock-section">
+                <div className="pharmacy-stock-heading">
+                    <h2>Expired Medicine Batches</h2>
+                    <span>{expiredBatches.length} Expired Batches</span>
+                </div>
+
+                <div className="pharmacy-table-wrapper">
+                    <table className="pharmacy-stock-table">
+                        <thead>
+                            <tr>
+                                <th>Medicine</th>
+                                <th>Batch Number</th>
+                                <th>Expiry Date</th>
+                                <th>Available Stock</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {expiredBatches.length > 0 ? (
+                                expiredBatches.map(batch => (
+                                    <tr key={batch.id}>
+                                        <td>{batch.medicine.name}</td>
+                                        <td>{batch.batchNumber}</td>
+                                        <td>{batch.expiryDate}</td>
+                                        <td className="stock-low">
+                                            {batch.availableQuantity}
+                                        </td>
+                                        <td>
+                                            <span className="stock-badge low">
+                                                Expired
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr>
+                                    <td colSpan="5" className="pharmacy-empty-state">
+                                        No expired batches found.
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
 
             {activeTab === 'orders' && (
                 <div className="pharmacy-stock-section">
@@ -1091,6 +1182,40 @@ function Pharmacy() {
                     <h2>Active Formulary Registry & Stock Levels</h2>
                     <span>Displaying 6 of 3,420 pharmaceutical items</span>
                 </div>
+
+                {lowStockBatches.length > 0 && (
+                    <div className="pharmacy-stock-section">
+                        <div className="pharmacy-stock-heading">
+                            <h2>Low Stock Alerts</h2>
+                            <span>{lowStockBatches.length} Batches Require Attention</span>
+                        </div>
+
+                        <div className="pharmacy-table-wrapper">
+                            <table className="pharmacy-stock-table">
+                                <thead>
+                                    <tr>
+                                        <th>Medicine</th>
+                                        <th>Batch Number</th>
+                                        <th>Available Quantity</th>
+                                        <th>Reorder Level</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {lowStockBatches.map((batch) => (
+                                        <tr key={batch.id}>
+                                            <td>{batch.medicine.name}</td>
+                                            <td>{batch.batchNumber}</td>
+                                            <td className="stock-low">
+                                                {batch.availableQuantity}
+                                            </td>
+                                            <td>{batch.medicine.reorderLevel}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                )}
 
                 <div className="pharmacy-table-wrapper">
                     <table className="pharmacy-stock-table">

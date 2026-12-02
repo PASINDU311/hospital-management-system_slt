@@ -43,6 +43,11 @@ public class MedicineBatchController {
         return ResponseEntity.ok(batchService.getExpiringBatches());
     }
 
+    @GetMapping("/expired")
+    public ResponseEntity<List<MedicineBatch>> getExpiredBatches() {
+        return ResponseEntity.ok(batchService.getExpiredBatches());
+    }
+
     @GetMapping("/out-of-stock")
     public ResponseEntity<List<MedicineBatch>> getOutOfStockBatches() {
         return ResponseEntity.ok(batchService.getOutOfStockBatches());
