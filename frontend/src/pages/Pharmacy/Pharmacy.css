@@ -558,3 +558,74 @@
     color: #64748b;
     font-size: 12px;
 }
+
+
+/* Formulary Inventory Layout */
+.formulary-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.formulary-layout .pharmacy-stock-heading p,
+.low-stock-panel-header p,
+.formulary-table-heading p {
+    margin: 6px 0 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.low-stock-panel,
+.formulary-table-panel {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.low-stock-panel-header,
+.formulary-table-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 20px;
+}
+
+.low-stock-panel-header {
+    background: #fffaf0;
+    border-bottom: 1px solid #f3e2bd;
+}
+
+.low-stock-panel-header h3,
+.formulary-table-heading h3 {
+    margin: 0;
+    color: #1e293b;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.formulary-table-heading {
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.formulary-layout .pharmacy-table-wrapper {
+    border: none;
+    border-radius: 0;
+}
+
+.formulary-layout .pharmacy-stock-table th {
+    background: #f8fafc;
+    color: #475569;
+}
+
+.formulary-layout .pharmacy-stock-table td {
+    padding: 16px 14px;
+}
+
+.formulary-layout .pharmacy-stock-table td small {
+    display: block;
+    margin-top: 5px;
+    color: #64748b;
+    font-size: 12px;
+}

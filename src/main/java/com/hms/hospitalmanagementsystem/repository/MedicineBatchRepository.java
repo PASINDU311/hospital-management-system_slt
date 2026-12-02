@@ -20,7 +20,11 @@ public interface MedicineBatchRepository
             String batchNumber
     );
 
-    List<MedicineBatch> findByExpiryDateBefore(LocalDate date);
+    List<MedicineBatch> findByExpiryDateBetweenAndAvailableQuantityGreaterThanEqual(
+            LocalDate startDate,
+            LocalDate endDate,
+            Integer quantity
+    );
 
     List<MedicineBatch> findByExpiryDateBeforeAndAvailableQuantityGreaterThan(
             LocalDate date,
@@ -31,7 +35,12 @@ public interface MedicineBatchRepository
             Integer quantity
     );
 
-    @Query("SELECT b FROM MedicineBatch b WHERE b.availableQuantity <= b.medicine.reorderLevel")
+    @Query("""
+        SELECT b FROM MedicineBatch b
+        WHERE b.availableQuantity > 0
+        AND b.expiryDate >= CURRENT_DATE
+        AND b.availableQuantity <= b.medicine.reorderLevel
+        """)
     List<MedicineBatch> findLowStockBatches();
 
     List<MedicineBatch> findByMedicineIdAndAvailableQuantityGreaterThanAndExpiryDateAfterOrderByExpiryDateAsc(

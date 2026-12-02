@@ -245,9 +245,14 @@ function Pharmacy() {
         loadPatients();
     }, []);
 
+    const today = new Date();
+    const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
     const medicinesWithStock = medicines.map((medicine) => {
         const batches = medicineBatches.filter(
-            (batch) => batch.medicine.id === medicine.id
+            (batch) =>
+                batch.medicine.id === medicine.id &&
+                batch.expiryDate >= todayString
         );
 
         const totalStock = batches.reduce(
@@ -1026,7 +1031,8 @@ function Pharmacy() {
                 </div>
             )}
 
-            <div className="pharmacy-stock-section">
+            {activeTab === 'expiring' && (
+                <div className="pharmacy-stock-section">
                 <div className="pharmacy-stock-heading">
                     <h2>Expired Medicine Batches</h2>
                     <span>{expiredBatches.length} Expired Batches</span>
@@ -1070,7 +1076,8 @@ function Pharmacy() {
                         </tbody>
                     </table>
                 </div>
-            </div>
+                </div>
+            )}
 
             {activeTab === 'orders' && (
                 <div className="pharmacy-stock-section">
@@ -1176,101 +1183,117 @@ function Pharmacy() {
                 </div>
             )}
 
+            
             {activeTab === 'formulary' && (
-                <div className="pharmacy-stock-section">
-                <div className="pharmacy-stock-heading">
-                    <h2>Active Formulary Registry & Stock Levels</h2>
-                    <span>Displaying 6 of 3,420 pharmaceutical items</span>
-                </div>
+                <div className="pharmacy-stock-section formulary-layout">
 
-                {lowStockBatches.length > 0 && (
-                    <div className="pharmacy-stock-section">
-                        <div className="pharmacy-stock-heading">
-                            <h2>Low Stock Alerts</h2>
-                            <span>{lowStockBatches.length} Batches Require Attention</span>
+                    <div className="pharmacy-stock-heading">
+                        <div>
+                            <h2>Medicine Inventory</h2>
+                            <p>View medicine details, available quantities and stock status.</p>
+                        </div>
+                        <span>{filteredMedicines.length} Medicines</span>
+                    </div>
+
+                    {lowStockBatches.length > 0 && (
+                        <div className="low-stock-panel">
+                            <div className="low-stock-panel-header">
+                                <div>
+                                    <h3>Low Stock Alerts</h3>
+                                    <p>These batches need stock replenishment.</p>
+                                </div>
+                                <span className="stock-badge low">
+                                    {lowStockBatches.length} Batches
+                                </span>
+                            </div>
+
+                            <div className="pharmacy-table-wrapper">
+                                <table className="pharmacy-stock-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Medicine</th>
+                                            <th>Batch Number</th>
+                                            <th>Available Quantity</th>
+                                            <th>Reorder Level</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {lowStockBatches.map((batch) => (
+                                            <tr key={batch.id}>
+                                                <td><strong>{batch.medicine.name}</strong></td>
+                                                <td>{batch.batchNumber}</td>
+                                                <td className="stock-low">
+                                                    {batch.availableQuantity}
+                                                </td>
+                                                <td>{batch.medicine.reorderLevel}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="formulary-table-panel">
+                        <div className="formulary-table-heading">
+                            <div>
+                                <h3>Active Medicines</h3>
+                                <p>Medicine details and current stock availability.</p>
+                            </div>
                         </div>
 
                         <div className="pharmacy-table-wrapper">
                             <table className="pharmacy-stock-table">
                                 <thead>
                                     <tr>
-                                        <th>Medicine</th>
-                                        <th>Batch Number</th>
-                                        <th>Available Quantity</th>
-                                        <th>Reorder Level</th>
+                                        <th>Medicine & Strength</th>
+                                        <th>Category</th>
+                                        <th>Available Stock</th>
+                                        <th>Unit Cost</th>
+                                        <th>Batch & Expiry</th>
+                                        <th>Stock Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {lowStockBatches.map((batch) => (
-                                        <tr key={batch.id}>
-                                            <td>{batch.medicine.name}</td>
-                                            <td>{batch.batchNumber}</td>
-                                            <td className="stock-low">
-                                                {batch.availableQuantity}
+                                    {filteredMedicines.length > 0 ? (
+                                        filteredMedicines.map((medicine) => (
+                                            <tr key={medicine.id}>
+                                                <td>
+                                                    <strong>{medicine.name}</strong>
+                                                    <small>{medicine.brand}</small>
+                                                </td>
+                                                <td>{medicine.category}</td>
+                                                <td className={medicine.stockClass}>
+                                                    <strong>{medicine.stock}</strong>
+                                                    <small>Units available</small>
+                                                </td>
+                                                <td>{medicine.unitCost}</td>
+                                                <td>
+                                                    {medicine.lot}
+                                                    <small>{medicine.expiry}</small>
+                                                </td>
+                                                <td>
+                                                    <span className={`stock-badge ${medicine.badgeClass}`}>
+                                                        {medicine.status}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    ) : (
+                                        <tr>
+                                            <td colSpan="6" className="pharmacy-empty-state">
+                                                No medicines found matching your filters.
                                             </td>
-                                            <td>{batch.medicine.reorderLevel}</td>
                                         </tr>
-                                    ))}
+                                    )}
                                 </tbody>
                             </table>
                         </div>
                     </div>
-                )}
 
-                <div className="pharmacy-table-wrapper">
-                    <table className="pharmacy-stock-table">
-                        <thead>
-                            <tr>
-                                <th>Medicine & Strength</th>
-                                <th>Category / Schedule</th>
-                                <th>Available Stock</th>
-                                <th>Unit Cost</th>
-                                <th>Lot # & Exp</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {filteredMedicines.length > 0 ? (
-                                filteredMedicines.map((medicine) => (
-                                <tr key={medicine.id}>
-                                    <td>
-                                    <strong>{medicine.name}</strong>
-                                    <small>{medicine.brand}</small>
-                                    </td>
-
-                                    <td>{medicine.category}</td>
-
-                                    <td className={medicine.stockClass}>
-                                    {medicine.stock}
-                                    </td>
-
-                                    <td>{medicine.unitCost}</td>
-
-                                    <td>
-                                    {medicine.lot}
-                                    <br />
-                                    {medicine.expiry}
-                                    </td>
-
-                                    <td>
-                                    <span className={`stock-badge ${medicine.badgeClass}`}>
-                                        {medicine.status}
-                                    </span>
-                                    </td>
-                                </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                <td colSpan="6" className="pharmacy-empty-state">
-                                    No medicines found matching your filters.
-                                </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
                 </div>
-            </div>
             )}
+
 
         </div>
     </main>
