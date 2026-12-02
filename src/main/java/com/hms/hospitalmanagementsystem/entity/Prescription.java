@@ -27,6 +27,8 @@ public class Prescription {
 
     private String doctorName;
     private LocalDate prescriptionDate;
+    @Column(nullable = false)
+    private String status = "PENDING";
 
     public Long getId() {
         return id;
@@ -98,5 +100,13 @@ public class Prescription {
 
     public void setPrescriptionDate(LocalDate prescriptionDate) {
         this.prescriptionDate = prescriptionDate;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 }

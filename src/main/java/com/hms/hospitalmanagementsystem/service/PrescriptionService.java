@@ -30,6 +30,19 @@ public class PrescriptionService {
                 .findByPatientIdOrderByPrescriptionDateDesc(patientId);
     }
 
+    public List<Prescription> getAllPrescriptions() {
+        return prescriptionRepository.findAllByOrderByPrescriptionDateDesc();
+    }
+
+    public Prescription updatePrescriptionStatus(Long prescriptionId, String status) {
+        Prescription prescription = prescriptionRepository.findById(prescriptionId)
+                .orElseThrow(() -> new RuntimeException("Prescription not found"));
+
+        prescription.setStatus(status);
+
+        return prescriptionRepository.save(prescription);
+    }
+
     public Prescription createPrescription(
             Long patientId, Prescription prescription) {
 
@@ -38,6 +51,7 @@ public class PrescriptionService {
                         new RuntimeException("Patient not found with ID: " + patientId));
 
         prescription.setPatient(patient);
+        prescription.setStatus("PENDING");
 
         return prescriptionRepository.save(prescription);
     }

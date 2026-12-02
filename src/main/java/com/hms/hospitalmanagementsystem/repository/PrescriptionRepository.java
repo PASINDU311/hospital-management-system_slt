@@ -11,4 +11,6 @@ public interface PrescriptionRepository
     List<Prescription> findByPatientIdOrderByPrescriptionDateDesc(
             Long patientId
     );
+
+    List<Prescription> findAllByOrderByPrescriptionDateDesc();
 }

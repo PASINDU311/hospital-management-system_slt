@@ -9,6 +9,7 @@ function Pharmacy() {
     const [selectedStockLevel, setSelectedStockLevel] = useState('All Stock Levels')
     const [activeTab, setActiveTab] = useState('dispensing')
     const [isDispenseModalOpen, setIsDispenseModalOpen] = useState(false)
+    const [isConfirmDispenseModalOpen, setIsConfirmDispenseModalOpen] = useState(false)
     const [isStockModalOpen, setIsStockModalOpen] = useState(false)
     const [stockForm, setStockForm] = useState({
         supplierName: '',
@@ -19,14 +20,17 @@ function Pharmacy() {
         expiryDate: '',
     })
     const [dispensedPrescriptions, setDispensedPrescriptions] = useState([])
+    const [prescriptionQueue, setPrescriptionQueue] = useState([]);
 
     const [dispenseForm, setDispenseForm] = useState({
         patientName: '',
         prescriptionId: '',
         medicine: '',
         dosage: '',
+        frequency: '',
+        duration: '',
         quantity: '',
-        instructions: '',
+        instructions: ''
     })
 
     const [patients, setPatients] = useState([]);
@@ -245,6 +249,20 @@ function Pharmacy() {
         loadPatients();
     }, []);
 
+    useEffect(() => {
+        const loadPrescriptionQueue = async () => {
+            try {
+                const data = await api.get('/patients/1/prescriptions/all');
+                setPrescriptionQueue(data);
+            } catch (error) {
+                console.error('Failed to load prescription queue:', error);
+                showToast('Failed to load prescription queue.', 'error');
+            }
+        };
+
+        loadPrescriptionQueue();
+    }, []);
+
     const today = new Date();
     const todayString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
@@ -310,75 +328,123 @@ function Pharmacy() {
     })
 
     const handleDispensePrescription = async (event) => {
-        event.preventDefault()
+        event.preventDefault();
 
-        const { patientName, prescriptionId, medicine, dosage, quantity, instructions } = dispenseForm
+        const {
+            patientName,
+            medicine,
+            dosage,
+            instructions
+        } = dispenseForm;
 
-        if (!patientName || !prescriptionId || !medicine || !dosage || !quantity) {
-            alert('Please complete all required fields.')
-            return
+        console.log('Prescription Form Data:', dispenseForm);
+
+        if (!patientName || !medicine || !dosage) {
+            showToast('Please complete all required fields.', 'error');
+            return;
         }
+
+        const selectedPatient = patients.find(
+            (patient) => patient.name === patientName
+        );
+
+        if (!selectedPatient) {
+            showToast('Please select a valid patient.', 'error');
+            return;
+        }
+
+        try {
+            const prescription = await api.post(
+                `/patients/${selectedPatient.id}/prescriptions`,
+                {
+                    medicineName: medicine,
+                    dosage,
+                    frequency: dispenseForm.frequency,
+                    duration: dispenseForm.duration,
+                    instructions,
+                    doctorName: 'Pharmacist',
+                    prescriptionDate: todayString,
+                    status: 'PENDING'
+                }
+            );
+
+            const updatedQueue = await api.get('/patients/1/prescriptions/all');
+            setPrescriptionQueue(updatedQueue);
+
+            setDispenseForm({
+                patientName: '',
+                prescriptionId: '',
+                medicine: '',
+                dosage: '',
+                frequency: '',
+                duration: '',
+                quantity: '',
+                instructions: ''
+            });
+
+            setIsDispenseModalOpen(false);
+
+            showToast('Prescription added to dispensing queue successfully!');
+        } catch (error) {
+            showToast(error.message || 'Failed to add prescription.', 'error');
+        }
+    };
+
+    const handleConfirmDispensing = async (event) => {
+        event.preventDefault();
+
+        const selectedPatient = patients.find(
+            (patient) => patient.name === dispenseForm.patientName
+        );
 
         const selectedMedicine = medicines.find(
-            (item) => item.name === medicine
-        )
+            (medicine) => medicine.name === dispenseForm.medicine
+        );
 
-        if (!selectedMedicine) {
-            alert('Medicine not found.')
-            return
-        }
-
-        const requestedQuantity = Number(quantity)
-
-        if (requestedQuantity <= 0 || !Number.isInteger(requestedQuantity)) {
-            showToast('Please enter a valid quantity.', 'error')
-            return
+        if (
+            !selectedPatient ||
+            !selectedMedicine ||
+            !dispenseForm.prescriptionId ||
+            !dispenseForm.quantity ||
+            Number(dispenseForm.quantity) <= 0
+        ) {
+            showToast('Please check all dispensing details.', 'error');
+            return;
         }
 
         try {
             await api.post('/medicine-dispensings', {
-                patientName,
-                prescriptionId,
+                patientName: dispenseForm.patientName,
+                prescriptionId: `RX-${dispenseForm.prescriptionId}`,
                 medicine: { id: selectedMedicine.id },
-                dosage,
-                quantity: requestedQuantity,
-                instructions,
-            })
+                dosage: dispenseForm.dosage,
+                quantity: Number(dispenseForm.quantity),
+                instructions: dispenseForm.instructions
+            });
 
-            const updatedBatches = await api.get('/medicine-batches')
-            setMedicineBatches(updatedBatches)
+            await api.put(
+                `/patients/1/prescriptions/${dispenseForm.prescriptionId}/status`,
+                { status: 'DISPENSED' }
+            );
 
-            const updatedDispensings = await api.get('/medicine-dispensings')
-            setDispensedPrescriptions(updatedDispensings.map((item) => ({
+            const updatedQueue = await api.get('/patients/1/prescriptions/all');
+            const updatedBatches = await api.get('/medicine-batches');
+            const updatedHistory = await api.get('/medicine-dispensings');
+
+            setPrescriptionQueue(updatedQueue);
+            setMedicineBatches(updatedBatches);
+            setDispensedPrescriptions(updatedHistory.map((item) => ({
                 ...item,
                 medicine: item.medicine.name,
-                date: new Date(item.dispensedAt).toLocaleDateString(),
-            })))
+                date: new Date(item.dispensedAt).toLocaleDateString()
+            })));
 
-            showToast('Prescription dispensed successfully!')
+            setIsConfirmDispenseModalOpen(false);
+            showToast('Prescription dispensed successfully!');
         } catch (error) {
-            showToast(error.message || 'Failed to dispense prescription.', 'error')
-            return
+            showToast(error.message || 'Failed to dispense prescription.', 'error');
         }
-
-        if (requestedQuantity <= 0 || !Number.isInteger(requestedQuantity)) {
-            alert('Please enter a valid quantity.')
-            return
-        }
-
-        setDispenseForm({
-            patientName: '',
-            prescriptionId: '',
-            medicine: '',
-            dosage: '',
-            quantity: '',
-            instructions: '',
-        })
-
-        setIsDispenseModalOpen(false)
-
-        showToast('Prescription dispensed successfully!')
-    }
+    };
 
     const handleReceiveStock = async (event) => {
         event.preventDefault()
@@ -630,7 +696,7 @@ function Pharmacy() {
                 <div className="pharmacy-modal">
                 <div className="pharmacy-modal-header">
                     <div>
-                    <h2>Dispense Prescription</h2>
+                    <h2>Add New Prescription</h2>
                     <p>Enter prescription and medicine details</p>
                     </div>
 
@@ -689,21 +755,6 @@ function Pharmacy() {
                     </label>
 
                     <label>
-                    Prescription ID
-                    <input
-                        type="text"
-                        placeholder="Enter prescription ID"
-                        value={dispenseForm.prescriptionId}
-                        onChange={(event) =>
-                            setDispenseForm({
-                            ...dispenseForm,
-                            prescriptionId: event.target.value,
-                            })
-                        }
-                    />
-                    </label>
-
-                    <label>
                     Medicine
                     <select
                         value={dispenseForm.medicine}
@@ -725,34 +776,64 @@ function Pharmacy() {
                     </label>
 
                     <label>
-                    Dosage
-                    <input
-                        type="text"
-                        placeholder="e.g. 500mg"
-                        value={dispenseForm.dosage}
-                        onChange={(event) =>
-                            setDispenseForm({
-                            ...dispenseForm,
-                            dosage: event.target.value,
-                            })
-                        }
-                    />
+                        Dosage
+                        <input
+                            type="text"
+                            placeholder="e.g. 500mg"
+                            value={dispenseForm.dosage}
+                            onChange={(event) =>
+                                setDispenseForm({
+                                    ...dispenseForm,
+                                    dosage: event.target.value,
+                                })
+                            }
+                        />
                     </label>
 
                     <label>
-                    Quantity
-                    <input
-                        type="number"
-                        min="1"
-                        placeholder="Enter quantity"
-                        value={dispenseForm.quantity}
-                        onChange={(event) =>
-                            setDispenseForm({
-                            ...dispenseForm,
-                            quantity: event.target.value,
-                            })
-                        }
-                    />
+                        Quantity
+                        <input
+                            type="number"
+                            min="1"
+                            placeholder="Enter quantity"
+                            value={dispenseForm.quantity}
+                            onChange={(event) =>
+                                setDispenseForm({
+                                    ...dispenseForm,
+                                    quantity: event.target.value,
+                                })
+                            }
+                        />
+                    </label>
+
+                    <label>
+                        Frequency
+                        <input
+                            type="text"
+                            placeholder="e.g. Twice daily"
+                            value={dispenseForm.frequency}
+                            onChange={(event) =>
+                                setDispenseForm({
+                                    ...dispenseForm,
+                                    frequency: event.target.value,
+                                })
+                            }
+                        />
+                    </label>
+
+                    <label>
+                        Duration
+                        <input
+                            type="text"
+                            placeholder="e.g. 7 days"
+                            value={dispenseForm.duration}
+                            onChange={(event) =>
+                                setDispenseForm({
+                                    ...dispenseForm,
+                                    duration: event.target.value,
+                                })
+                            }
+                        />
                     </label>
 
                     <label>
@@ -778,10 +859,93 @@ function Pharmacy() {
                     </button>
 
                     <button type="submit" className="primary">
-                        Confirm Dispensing
+                        Add to Dispensing Queue
                     </button>
                     </div>
                 </form>
+                </div>
+            </div>
+        )}
+
+        {isConfirmDispenseModalOpen && (
+            <div className="pharmacy-modal-overlay">
+                <div className="pharmacy-modal">
+                    <div className="pharmacy-modal-header">
+                        <div>
+                            <h2>Confirm Dispensing</h2>
+                            <p>Review prescription details and enter dispensing quantity</p>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => setIsConfirmDispenseModalOpen(false)}
+                        >
+                            ✕
+                        </button>
+                    </div>
+
+                    <form
+                        className="pharmacy-modal-form"
+                        onSubmit={handleConfirmDispensing}
+                    >
+                        <label>
+                            Patient Name
+                            <input type="text" value={dispenseForm.patientName} readOnly />
+                        </label>
+
+                        <label>
+                            Prescription ID
+                            <input type="text" value={`RX-${dispenseForm.prescriptionId}`} readOnly />
+                        </label>
+
+                        <label>
+                            Medicine
+                            <input type="text" value={dispenseForm.medicine} readOnly />
+                        </label>
+
+                        <label>
+                            Dosage
+                            <input type="text" value={dispenseForm.dosage} readOnly />
+                        </label>
+
+                        <label>
+                            Quantity to Dispense
+                            <input
+                                type="number"
+                                min="1"
+                                placeholder="Enter quantity"
+                                value={dispenseForm.quantity}
+                                onChange={(event) =>
+                                    setDispenseForm({
+                                        ...dispenseForm,
+                                        quantity: event.target.value
+                                    })
+                                }
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            Instructions
+                            <textarea
+                                value={dispenseForm.instructions}
+                                readOnly
+                            />
+                        </label>
+
+                        <div className="pharmacy-modal-actions">
+                            <button
+                                type="button"
+                                onClick={() => setIsConfirmDispenseModalOpen(false)}
+                            >
+                                Cancel
+                            </button>
+
+                            <button type="submit" className="primary">
+                                Confirm Dispensing
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
         )}
@@ -941,43 +1105,57 @@ function Pharmacy() {
                     <div className="pharmacy-table-wrapper">
                     <table className="pharmacy-stock-table">
                         <thead>
-                        <tr>
-                            <th>Prescription ID</th>
-                            <th>Patient Name</th>
-                            <th>Medicine</th>
-                            <th>Prescribed By</th>
-                            <th>Priority</th>
-                            <th>Status</th>
-                        </tr>
+                            <tr>
+                                <th>Prescription ID</th>
+                                <th>Patient Name</th>
+                                <th>Medicine</th>
+                                <th>Prescribed By</th>
+                                <th>Priority</th>
+                                <th>Status</th>
+                            </tr>
                         </thead>
 
                         <tbody>
-                        <tr>
-                            <td>RX-1001</td>
-                            <td>Nimal Perera</td>
-                            <td>Amoxicillin 500mg</td>
-                            <td>Dr. Silva</td>
-                            <td>Normal</td>
-                            <td><span className="stock-badge healthy">Ready to Dispense</span></td>
-                        </tr>
-
-                        <tr>
-                            <td>RX-1002</td>
-                            <td>Kamal Fernando</td>
-                            <td>Metformin 500mg</td>
-                            <td>Dr. Perera</td>
-                            <td>STAT</td>
-                            <td><span className="stock-badge critical">Urgent</span></td>
-                        </tr>
-
-                        <tr>
-                            <td>RX-1003</td>
-                            <td>Amaya Silva</td>
-                            <td>Atorvastatin 20mg</td>
-                            <td>Dr. Fernando</td>
-                            <td>Normal</td>
-                            <td><span className="stock-badge low">Pending Review</span></td>
-                        </tr>
+                            {prescriptionQueue.length > 0 ? (
+                                prescriptionQueue
+                                    .filter((prescription) => !prescription.status || prescription.status === 'PENDING')
+                                    .map((prescription) => (
+                                    <tr
+                                        key={prescription.id}
+                                        onClick={() => {
+                                            setDispenseForm({
+                                                patientName: prescription.patient?.name || '',
+                                                prescriptionId: String(prescription.id),
+                                                medicine: prescription.medicineName || '',
+                                                dosage: prescription.dosage || '',
+                                                frequency: prescription.frequency || '',
+                                                duration: prescription.duration || '',
+                                                quantity: '',
+                                                instructions: prescription.instructions || '',
+                                            });
+                                            setIsConfirmDispenseModalOpen(true);
+                                        }}
+                                        style={{ cursor: 'pointer' }}
+                                    >
+                                        <td>RX-{prescription.id}</td>
+                                        <td>{prescription.patient?.name || 'N/A'}</td>
+                                        <td>{prescription.medicineName || 'N/A'}</td>
+                                        <td>{prescription.doctorName || 'N/A'}</td>
+                                        <td>Normal</td>
+                                        <td>
+                                            <span className="stock-badge low">
+                                                {prescription.status || 'PENDING'}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr>
+                                    <td colSpan="6" className="pharmacy-empty-state">
+                                        No prescriptions found.
+                                    </td>
+                                </tr>
+                            )}
                         </tbody>
                     </table>
                     </div>
@@ -1148,14 +1326,14 @@ function Pharmacy() {
                     <div className="pharmacy-table-wrapper">
                     <table className="pharmacy-stock-table">
                         <thead>
-                        <tr>
-                            <th>Prescription ID</th>
-                            <th>Patient Name</th>
-                            <th>Medicine</th>
-                            <th>Dosage</th>
-                            <th>Quantity</th>
-                            <th>Dispensed Date</th>
-                        </tr>
+                            <tr>
+                                <th>Prescription ID</th>
+                                <th>Patient Name</th>
+                                <th>Medicine</th>
+                                <th>Dosage</th>
+                                <th>Quantity</th>
+                                <th>Dispensed Date</th>
+                            </tr>
                         </thead>
 
                         <tbody>

@@ -3,6 +3,8 @@ package com.hms.hospitalmanagementsystem.controller;
 import com.hms.hospitalmanagementsystem.entity.Prescription;
 import com.hms.hospitalmanagementsystem.service.PrescriptionService;
 import org.springframework.web.bind.annotation.*;
+import java.util.Map;
+import org.springframework.web.bind.annotation.PutMapping;
 
 import java.util.List;
 
@@ -23,6 +25,11 @@ public class PrescriptionController {
         return prescriptionService.getPrescriptionsByPatient(patientId);
     }
 
+    @GetMapping("/all")
+    public List<Prescription> getAllPrescriptions() {
+        return prescriptionService.getAllPrescriptions();
+    }
+
     @PostMapping
     public Prescription createPrescription(
             @PathVariable Long patientId,
@@ -35,5 +42,16 @@ public class PrescriptionController {
             @PathVariable Long patientId,
             @PathVariable Long prescriptionId) {
         prescriptionService.deletePrescription(prescriptionId);
+    }
+
+    @PutMapping("/{prescriptionId}/status")
+    public Prescription updatePrescriptionStatus(
+            @PathVariable Long prescriptionId,
+            @RequestBody Map<String, String> request) {
+
+        return prescriptionService.updatePrescriptionStatus(
+                prescriptionId,
+                request.get("status")
+        );
     }
 }
