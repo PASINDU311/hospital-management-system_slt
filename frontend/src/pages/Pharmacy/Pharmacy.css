@@ -473,3 +473,50 @@
     grid-column: auto;
   }
 }
+
+.pharmacy-toast {
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 280px;
+    padding: 16px 20px;
+    background: #e8f8ee;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+    border-left: 4px solid #22c55e;
+    border-radius: 12px;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.10);
+    animation: pharmacyToastIn 0.35s ease-out;
+}
+
+.pharmacy-toast.error {
+    background: #fff1f1;
+    color: #991b1b;
+    border-color: #fecaca;
+    border-left-color: #ef4444;
+}
+
+.pharmacy-toast-icon {
+    font-size: 20px;
+    font-weight: bold;
+}
+
+.pharmacy-toast-message {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+@keyframes pharmacyToastIn {
+    from {
+        opacity: 0;
+        transform: translateX(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}

@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './Pharmacy.css'
+import { api } from "../../services/api";
+
 
 function Pharmacy() {
     const [searchTerm, setSearchTerm] = useState('')
@@ -114,7 +116,91 @@ function Pharmacy() {
         },
     ])
 
-    const filteredMedicines = medicines.filter((medicine) => {
+    const [medicineBatches, setMedicineBatches] = useState([]);
+
+    const [toast, setToast] = useState(null);
+    const [batchNumberError, setBatchNumberError] = useState('');
+
+    const showToast = (message, type = 'success') => {
+        setToast({ message, type });
+
+        setTimeout(() => {
+            setToast(null);
+        }, 3000);
+    };
+
+    useEffect(() => {
+        const loadMedicines = async () => {
+            try {
+                const data = await api.get('/medicines/active');
+                setMedicines(data);
+            } catch (error) {
+                console.error('Failed to load medicines:', error);
+                alert('Failed to load medicines from the server.');
+            }
+        };
+
+        loadMedicines();
+    }, []);
+
+    useEffect(() => {
+        const loadMedicineBatches = async () => {
+            try {
+                const data = await api.get('/medicine-batches');
+                setMedicineBatches(data);
+            } catch (error) {
+                console.error('Failed to load medicine batches:', error);
+                alert('Failed to load medicine batches.');
+            }
+        };
+
+        loadMedicineBatches();
+    }, []);
+
+    const medicinesWithStock = medicines.map((medicine) => {
+        const batches = medicineBatches.filter(
+            (batch) => batch.medicine.id === medicine.id
+        );
+
+        const totalStock = batches.reduce(
+            (total, batch) => total + batch.availableQuantity,
+            0
+        );
+
+        const latestBatch = batches[0];
+
+        const isLowStock = totalStock <= medicine.reorderLevel;
+
+        const stockStatus = totalStock === 0
+            ? 'Critical Stock'
+            : isLowStock
+                ? 'Low Stock'
+                : 'Healthy Stock';
+
+        return {
+            ...medicine,
+            stock: totalStock,
+            status: stockStatus,
+            stockLevel: stockStatus,
+            stockClass: stockStatus === 'Critical Stock'
+                ? 'stock-critical'
+                : stockStatus === 'Low Stock'
+                    ? 'stock-low'
+                    : 'stock-healthy',
+            badgeClass: stockStatus === 'Critical Stock'
+                ? 'critical'
+                : stockStatus === 'Low Stock'
+                    ? 'low'
+                    : 'healthy',
+            unitCost: latestBatch
+                ? `Rs. ${Number(latestBatch.unitCost).toFixed(2)}`
+                : 'N/A',
+            lot: latestBatch?.batchNumber || 'N/A',
+            expiry: latestBatch?.expiryDate || 'N/A',
+        };
+    });
+
+    const filteredMedicines = medicinesWithStock.filter((medicine) => {
         const matchesSearch =
             medicine.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
             medicine.brand.toLowerCase().includes(searchTerm.toLowerCase())
@@ -205,7 +291,7 @@ function Pharmacy() {
         alert('Prescription dispensed successfully!')
     }
 
-    const handleReceiveStock = (event) => {
+    const handleReceiveStock = async (event) => {
         event.preventDefault()
 
         const {
@@ -251,25 +337,33 @@ function Pharmacy() {
             return
         }
 
-        const stockMatch = selectedMedicine.stock.match(/[\d,]+/)
-        const availableStock = Number(stockMatch[0].replace(/,/g, ''))
-        const stockUnit = selectedMedicine.stock
-            .replace(stockMatch[0], '')
-            .trim()
 
-        setMedicines((previousMedicines) =>
-            previousMedicines.map((item) =>
-            item.id === selectedMedicine.id
-                ? {
-                    ...item,
-                    stock: `${(availableStock + receivedQuantity).toLocaleString()} ${stockUnit}`,
-                    lot: batchNumber,
-                    expiry: new Date(`${expiryDate}T00:00:00`).toLocaleDateString(),
-                    unitCost: `Rs. ${receivedCost.toFixed(2)}`,
-                }
-                : item
-            )
-        )
+        try {
+            await api.post('/medicine-batches', {
+                medicine: {
+                    id: selectedMedicine.id
+                },
+                supplierName,
+                batchNumber,
+                receivedQuantity,
+                unitCost: receivedCost,
+                expiryDate
+            });
+
+            const updatedBatches = await api.get('/medicine-batches');
+            setMedicineBatches(updatedBatches);
+
+        } catch (error) {
+            if (error.message.includes('Batch number already exists')) {
+                setBatchNumberError('This batch number already exists.');
+            }
+
+            showToast(
+                error.message || 'Failed to receive stock.',
+                'error'
+            );
+            return;
+        }
 
         setStockForm({
             supplierName: '',
@@ -282,11 +376,23 @@ function Pharmacy() {
 
         setIsStockModalOpen(false)
 
-        alert('Stock shipment received successfully!')
+        showToast('Stock shipment received successfully!', 'success');
     }
 
   return (
     <main className="pharmacy-page">
+
+        {toast && (
+            <div className={`pharmacy-toast ${toast.type}`}>
+                <span className="pharmacy-toast-icon">
+                    {toast.type === 'success' ? '✓' : '✕'}
+                </span>
+
+                <span className="pharmacy-toast-message">
+                    {toast.message}
+                </span>
+            </div>
+        )}
 
         {isStockModalOpen && (
             <div className="pharmacy-modal-overlay">
@@ -351,13 +457,19 @@ function Pharmacy() {
                         type="text"
                         placeholder="Enter batch number"
                         value={stockForm.batchNumber}
-                        onChange={(event) =>
+                        onChange={(event) => {
                             setStockForm({
-                            ...stockForm,
-                            batchNumber: event.target.value,
-                            })
-                        }
+                                ...stockForm,
+                                batchNumber: event.target.value,
+                            });
+                            setBatchNumberError('');
+                        }}
                     />
+                    {batchNumberError && (
+                        <small style={{ color: '#dc2626', fontSize: '12px' }}>
+                            {batchNumberError}
+                        </small>
+                    )}
                     </label>
 
                     <label>

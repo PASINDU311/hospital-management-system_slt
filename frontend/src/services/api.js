@@ -11,8 +11,12 @@ async function apiRequest(endpoint, options = {}) {
   });
 
   if (!response.ok) {
-    const errorMessage = await response.text();
-    throw new Error(errorMessage || `API Error: ${response.status}`);
+      const errorData = await response.json().catch(() => null);
+
+      const errorMessage =
+          errorData?.message || 'Something went wrong. Please try again.';
+
+      throw new Error(errorMessage);
   }
 
     if (response.status === 204) {
