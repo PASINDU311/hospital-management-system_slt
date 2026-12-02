@@ -6,6 +6,7 @@ import com.hms.hospitalmanagementsystem.entity.MedicineBatch;
 import com.hms.hospitalmanagementsystem.repository.MedicineBatchRepository;
 import com.hms.hospitalmanagementsystem.repository.MedicineRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -107,6 +108,7 @@ public class MedicineBatchService {
     }
 
 
+    @Transactional
     public MedicineBatch reduceStock(Long batchId, Integer quantity) {
 
         if (quantity == null || quantity <= 0) {
@@ -124,6 +126,52 @@ public class MedicineBatchService {
         );
 
         return batchRepository.save(batch);
+    }
+
+    @Transactional
+    public void dispenseMedicine(Long medicineId, Integer quantity) {
+
+        if (quantity == null || quantity <= 0) {
+            throw new RuntimeException("Dispense quantity must be greater than zero.");
+        }
+
+        List<MedicineBatch> batches =
+                batchRepository
+                        .findByMedicineIdAndAvailableQuantityGreaterThanAndExpiryDateAfterOrderByExpiryDateAsc(
+                                medicineId,
+                                0,
+                                LocalDate.now()
+                        );
+
+        int totalAvailable = batches.stream()
+                .mapToInt(MedicineBatch::getAvailableQuantity)
+                .sum();
+
+        if (totalAvailable < quantity) {
+            throw new RuntimeException("Insufficient stock available.");
+        }
+
+        int remainingQuantity = quantity;
+
+        for (MedicineBatch batch : batches) {
+
+            if (remainingQuantity <= 0) {
+                break;
+            }
+
+            int quantityToDispense = Math.min(
+                    batch.getAvailableQuantity(),
+                    remainingQuantity
+            );
+
+            batch.setAvailableQuantity(
+                    batch.getAvailableQuantity() - quantityToDispense
+            );
+
+            remainingQuantity -= quantityToDispense;
+        }
+
+        batchRepository.saveAll(batches);
     }
 
 }

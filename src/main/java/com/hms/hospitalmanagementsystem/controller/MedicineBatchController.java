@@ -80,6 +80,40 @@ public class MedicineBatchController {
     }
 
 
+    public static class MedicineDispenseRequest {
+
+        private Long medicineId;
+        private Integer quantity;
+
+        public Long getMedicineId() {
+            return medicineId;
+        }
+
+        public void setMedicineId(Long medicineId) {
+            this.medicineId = medicineId;
+        }
+
+        public Integer getQuantity() {
+            return quantity;
+        }
+
+        public void setQuantity(Integer quantity) {
+            this.quantity = quantity;
+        }
+    }
+
+    @PostMapping("/dispense")
+    public ResponseEntity<String> dispenseMedicine(
+            @RequestBody MedicineDispenseRequest request) {
+
+        batchService.dispenseMedicine(
+                request.getMedicineId(),
+                request.getQuantity()
+        );
+
+        return ResponseEntity.ok("Medicine dispensed successfully.");
+    }
+    
     @PostMapping
     public ResponseEntity<MedicineBatch> receiveStock(
             @RequestBody MedicineBatch batch) {

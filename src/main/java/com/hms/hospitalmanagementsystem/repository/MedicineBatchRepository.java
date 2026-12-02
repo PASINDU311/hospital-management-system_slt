@@ -5,7 +5,6 @@ import com.hms.hospitalmanagementsystem.entity.MedicineBatch;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
-import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -29,6 +28,12 @@ public interface MedicineBatchRepository
 
     @Query("SELECT b FROM MedicineBatch b WHERE b.availableQuantity <= b.medicine.reorderLevel")
     List<MedicineBatch> findLowStockBatches();
+
+    List<MedicineBatch> findByMedicineIdAndAvailableQuantityGreaterThanAndExpiryDateAfterOrderByExpiryDateAsc(
+            Long medicineId,
+            Integer quantity,
+            LocalDate date
+    );
 }
 
 

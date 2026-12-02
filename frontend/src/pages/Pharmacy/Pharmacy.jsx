@@ -157,6 +157,25 @@ function Pharmacy() {
         loadMedicineBatches();
     }, []);
 
+    useEffect(() => {
+        const loadDispensedHistory = async () => {
+            try {
+                const data = await api.get('/medicine-dispensings');
+
+                setDispensedPrescriptions(data.map((item) => ({
+                    ...item,
+                    medicine: item.medicine.name,
+                    date: new Date(item.dispensedAt).toLocaleDateString(),
+                })));
+            } catch (error) {
+                console.error('Failed to load dispensing history:', error);
+                showToast('Failed to load dispensing history.', 'error');
+            }
+        };
+
+        loadDispensedHistory();
+    }, []);
+
     const medicinesWithStock = medicines.map((medicine) => {
         const batches = medicineBatches.filter(
             (batch) => batch.medicine.id === medicine.id
@@ -216,7 +235,7 @@ function Pharmacy() {
         return matchesSearch && matchesCategory && matchesStockLevel
     })
 
-    const handleDispensePrescription = (event) => {
+    const handleDispensePrescription = async (event) => {
         event.preventDefault()
 
         const { patientName, prescriptionId, medicine, dosage, quantity, instructions } = dispenseForm
@@ -235,47 +254,43 @@ function Pharmacy() {
             return
         }
 
-        const stockMatch = selectedMedicine.stock.match(/[\d,]+/)
-        const availableStock = Number(stockMatch[0].replace(/,/g, ''))
         const requestedQuantity = Number(quantity)
+
+        if (requestedQuantity <= 0 || !Number.isInteger(requestedQuantity)) {
+            showToast('Please enter a valid quantity.', 'error')
+            return
+        }
+
+        try {
+            await api.post('/medicine-dispensings', {
+                patientName,
+                prescriptionId,
+                medicine: { id: selectedMedicine.id },
+                dosage,
+                quantity: requestedQuantity,
+                instructions,
+            })
+
+            const updatedBatches = await api.get('/medicine-batches')
+            setMedicineBatches(updatedBatches)
+
+            const updatedDispensings = await api.get('/medicine-dispensings')
+            setDispensedPrescriptions(updatedDispensings.map((item) => ({
+                ...item,
+                medicine: item.medicine.name,
+                date: new Date(item.dispensedAt).toLocaleDateString(),
+            })))
+
+            showToast('Prescription dispensed successfully!')
+        } catch (error) {
+            showToast(error.message || 'Failed to dispense prescription.', 'error')
+            return
+        }
 
         if (requestedQuantity <= 0 || !Number.isInteger(requestedQuantity)) {
             alert('Please enter a valid quantity.')
             return
         }
-
-        if (requestedQuantity > availableStock) {
-            alert(`Only ${availableStock} units are available.`)
-            return
-        }
-
-        const remainingStock = availableStock - requestedQuantity
-        const stockUnit = selectedMedicine.stock.replace(stockMatch[0], '').trim()
-
-        setMedicines((previousMedicines) =>
-            previousMedicines.map((item) =>
-            item.id === selectedMedicine.id
-                ? {
-                    ...item,
-                    stock: `${remainingStock.toLocaleString()} ${stockUnit}`,
-                }
-                : item
-            )
-        )
-
-        setDispensedPrescriptions((previous) => [
-            ...previous,
-            {
-            id: Date.now(),
-            patientName,
-            prescriptionId,
-            medicine,
-            dosage,
-            quantity: requestedQuantity,
-            instructions,
-            date: new Date().toLocaleDateString(),
-            },
-        ])
 
         setDispenseForm({
             patientName: '',
@@ -288,7 +303,7 @@ function Pharmacy() {
 
         setIsDispenseModalOpen(false)
 
-        alert('Prescription dispensed successfully!')
+        showToast('Prescription dispensed successfully!')
     }
 
     const handleReceiveStock = async (event) => {
