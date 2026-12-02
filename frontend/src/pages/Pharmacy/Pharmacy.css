@@ -520,3 +520,41 @@
         transform: translateX(0);
     }
 }
+
+.patient-suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    max-height: 200px;
+    overflow-y: auto;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+    margin-top: 4px;
+}
+
+.patient-suggestion-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px;
+    cursor: pointer;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.patient-suggestion-item:hover {
+    background: #f0fdfa;
+}
+
+.patient-suggestion-item strong {
+    color: #1e293b;
+    font-size: 14px;
+}
+
+.patient-suggestion-item small {
+    color: #64748b;
+    font-size: 12px;
+}

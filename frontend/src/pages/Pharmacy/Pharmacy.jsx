@@ -29,6 +29,13 @@ function Pharmacy() {
         instructions: '',
     })
 
+    const [patients, setPatients] = useState([]);
+    const filteredPatients = patients.filter((patient) =>
+        patient.name?.toLowerCase().includes(
+            dispenseForm.patientName.toLowerCase()
+        )
+    );
+
     const [medicines, setMedicines] = useState([
         {
             id: 1,
@@ -174,6 +181,21 @@ function Pharmacy() {
         };
 
         loadDispensedHistory();
+    }, []);
+
+    useEffect(() => {
+        const loadPatients = async () => {
+            try {
+                const data = await api.get('/patients');
+                console.log('First patient details:', data[0]);
+                setPatients(data);
+            } catch (error) {
+                console.error('Failed to load patients:', error);
+                showToast('Failed to load patients.', 'error');
+            }
+        };
+
+        loadPatients();
     }, []);
 
     const medicinesWithStock = medicines.map((medicine) => {
@@ -573,18 +595,45 @@ function Pharmacy() {
                     onSubmit={handleDispensePrescription}
                 >
                     <label>
-                    Patient Name
-                    <input
-                        type="text"
-                        placeholder="Enter patient name"
-                        value={dispenseForm.patientName}
-                        onChange={(event) =>
-                            setDispenseForm({
-                            ...dispenseForm,
-                            patientName: event.target.value,
-                            })
-                        }
-                    />
+                        Patient Name
+
+                        <div style={{ position: 'relative' }}>
+                            <input
+                                type="text"
+                                placeholder="Enter patient name"
+                                value={dispenseForm.patientName}
+                                onChange={(event) =>
+                                    setDispenseForm({
+                                        ...dispenseForm,
+                                        patientName: event.target.value,
+                                    })
+                                }
+                            />
+
+                            {dispenseForm.patientName.trim() &&
+                                filteredPatients.length > 0 &&
+                                !patients.some(
+                                    (patient) => patient.name === dispenseForm.patientName
+                                ) && (
+                                <div className="patient-suggestions">
+                                    {filteredPatients.map((patient) => (
+                                        <div
+                                            key={patient.id}
+                                            className="patient-suggestion-item"
+                                            onClick={() => {
+                                                setDispenseForm({
+                                                    ...dispenseForm,
+                                                    patientName: patient.name,
+                                                });
+                                            }}
+                                        >
+                                            <strong>{patient.name}</strong>
+                                            <small>{patient.medicalRecordNumber}</small>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     </label>
 
                     <label>
