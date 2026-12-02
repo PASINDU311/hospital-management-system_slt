@@ -1112,6 +1112,7 @@ function Pharmacy() {
                                 <th>Prescribed By</th>
                                 <th>Priority</th>
                                 <th>Status</th>
+                                <th>Action</th>
                             </tr>
                         </thead>
 
@@ -1122,20 +1123,6 @@ function Pharmacy() {
                                     .map((prescription) => (
                                     <tr
                                         key={prescription.id}
-                                        onClick={() => {
-                                            setDispenseForm({
-                                                patientName: prescription.patient?.name || '',
-                                                prescriptionId: String(prescription.id),
-                                                medicine: prescription.medicineName || '',
-                                                dosage: prescription.dosage || '',
-                                                frequency: prescription.frequency || '',
-                                                duration: prescription.duration || '',
-                                                quantity: '',
-                                                instructions: prescription.instructions || '',
-                                            });
-                                            setIsConfirmDispenseModalOpen(true);
-                                        }}
-                                        style={{ cursor: 'pointer' }}
                                     >
                                         <td>RX-{prescription.id}</td>
                                         <td>{prescription.patient?.name || 'N/A'}</td>
@@ -1146,6 +1133,28 @@ function Pharmacy() {
                                             <span className="stock-badge low">
                                                 {prescription.status || 'PENDING'}
                                             </span>
+                                        </td>
+
+                                        <td>
+                                            <button
+                                                type="button"
+                                                className="pharmacy-dispense-btn"
+                                                onClick={() => {
+                                                    setDispenseForm({
+                                                        patientName: prescription.patient?.name || '',
+                                                        prescriptionId: String(prescription.id),
+                                                        medicine: prescription.medicineName || '',
+                                                        dosage: prescription.dosage || '',
+                                                        frequency: prescription.frequency || '',
+                                                        duration: prescription.duration || '',
+                                                        quantity: '',
+                                                        instructions: prescription.instructions || '',
+                                                    });
+                                                    setIsConfirmDispenseModalOpen(true);
+                                                }}
+                                            >
+                                                Dispense
+                                            </button>
                                         </td>
                                     </tr>
                                 ))

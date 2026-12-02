@@ -629,3 +629,23 @@
     color: #64748b;
     font-size: 12px;
 }
+
+.pharmacy-dispense-btn {
+    background-color: #0f766e;
+    color: #ffffff;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.pharmacy-dispense-btn:hover {
+    background-color: #115e59;
+}
+
+.pharmacy-dispense-btn:active {
+    transform: scale(0.97);
+}
