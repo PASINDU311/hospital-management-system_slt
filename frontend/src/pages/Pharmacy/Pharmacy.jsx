@@ -146,9 +146,19 @@ function Pharmacy() {
     ])
 
     const [medicineBatches, setMedicineBatches] = useState([]);
+    const formularyValuation = medicineBatches.reduce(
+        (total, batch) =>
+            total + (Number(batch.availableQuantity) * Number(batch.unitCost)),
+        0
+    );
     const [lowStockBatches, setLowStockBatches] = useState([]);
     const [expiringBatches, setExpiringBatches] = useState([]);
     const [expiredBatches, setExpiredBatches] = useState([]);
+    const estimatedValueAtRisk = expiringBatches.reduce(
+        (total, batch) =>
+            total + (Number(batch.availableQuantity) * Number(batch.unitCost)),
+        0
+    );
 
     const [toast, setToast] = useState(null);
     const [batchNumberError, setBatchNumberError] = useState('');
@@ -1398,8 +1408,13 @@ function Pharmacy() {
 
             <div className="pharmacy-summary-card">
                 <span>Formulary Valuation</span>
-                <h2>Rs. 482,900</h2>
-                <p>3,420 Active NDC SKUs</p>
+                <h2>
+                    Rs. {formularyValuation.toLocaleString('en-LK', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    })}
+                </h2>
+                <p>{medicines.length} Active Medicines</p>
             </div>
 
             <div className="pharmacy-summary-card alert-card">
@@ -1421,7 +1436,13 @@ function Pharmacy() {
             <div className="pharmacy-summary-card expiry-card">
                 <span>Batch Expiry Watch</span>
                 <h2>{expiringBatches.length} <small>Batches under 30 days</small></h2>
-                <p>Estimated Value at Risk: Rs. 6,420</p>
+                <p>
+                    Estimated Value at Risk: Rs.{' '}
+                    {estimatedValueAtRisk.toLocaleString('en-LK', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    })}
+                </p>
             </div>
 
         </div>
@@ -1449,7 +1470,7 @@ function Pharmacy() {
                     className={activeTab === 'expiring' ? 'active' : ''}
                     onClick={() => setActiveTab('expiring')}
                 >
-                    Expiring & Recalls <span>18</span>
+                    Expiring & Recalls <span>{expiringBatches.length}</span>
                 </button>
 
                 <button
