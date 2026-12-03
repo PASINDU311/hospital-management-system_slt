@@ -1375,7 +1375,6 @@ function Pharmacy() {
             </div>
 
             <div className="pharmacy-header-actions">
-                <button type="button">Controlled Substance Audit</button>
                 <button
                     type="button"
                     onClick={() => setIsStockModalOpen(true)}
