@@ -33,4 +33,12 @@ public class BedController {
                          @RequestParam Integer bedNumber) {
         return bedService.createBed(wardId, bedNumber);
     }
+
+    @PutMapping("/{bedId}/status")
+    public Bed updateBedStatus(
+            @PathVariable Long bedId,
+            @RequestParam String status) {
+
+        return bedService.updateBedStatus(bedId, status);
+    }
 }

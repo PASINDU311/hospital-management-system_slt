@@ -52,4 +52,22 @@ public class BedService {
         return bedRepository.save(
                 new Bed(bedNumber, ward));
     }
+
+    public Bed updateBedStatus(Long bedId, String status) {
+
+        Bed bed = bedRepository.findById(bedId)
+                .orElseThrow(() ->
+                        new RuntimeException("Bed not found"));
+
+        if (!status.equals("AVAILABLE")
+                && !status.equals("OCCUPIED")
+                && !status.equals("CLEANING")
+                && !status.equals("RESERVED")) {
+            throw new RuntimeException("Invalid bed status");
+        }
+
+        bed.setStatus(status);
+
+        return bedRepository.save(bed);
+    }
 }

@@ -7,6 +7,7 @@ function Billing() {
     const [selectedWard, setSelectedWard] = React.useState('All Wards')
     const [selectedBedStatus, setSelectedBedStatus] = React.useState('All Bed States')
     const [bedSearch, setBedSearch] = React.useState('')
+    const [admissionError, setAdmissionError] = React.useState('')
 
     const [isAdmissionModalOpen, setIsAdmissionModalOpen] = React.useState(false)
 
@@ -91,8 +92,42 @@ function Billing() {
 
     const [wards, setWards] = React.useState([])
     const [beds, setBeds] = React.useState([])
+    const [registeredPatients, setRegisteredPatients] = React.useState([])
+    const [registeredDoctors, setRegisteredDoctors] = React.useState([])
 
     React.useEffect(() => {
+        const fetchPatients = async () => {
+            try {
+                const response = await fetch('http://localhost:8080/api/patients')
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch patients')
+                }
+
+                const data = await response.json()
+                setRegisteredPatients(data)
+
+            } catch (error) {
+                console.error('Error fetching patients:', error)
+            }
+        }
+
+        const fetchDoctors = async () => {
+            try {
+                const response = await fetch('http://localhost:8080/api/doctors')
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch doctors')
+                }
+
+                const data = await response.json()
+
+                setRegisteredDoctors(data)
+
+            } catch (error) {
+                console.error('Error fetching doctors:', error)
+            }
+        }
         const fetchWards = async () => {
             try {
                 const response = await fetch('http://localhost:8080/api/wards')
@@ -124,6 +159,8 @@ function Billing() {
 
         fetchWards()
         fetchBeds()
+        fetchPatients()
+        fetchDoctors()
     }, [])
 
         const filteredWards = wards
@@ -221,53 +258,120 @@ function Billing() {
             }
         }
 
-        const handleAdmissionSubmit = (e) => {
+        const handleAdmissionSubmit = async (e) => {
             e.preventDefault()
 
-            const { patientName, patientMrn, ward, bed, doctor, admissionDate, insurance } = admissionForm
+            const {
+                patientName,
+                patientMrn,
+                ward,
+                bed,
+                doctor,
+                admissionDate,
+                insurance
+            } = admissionForm
 
             if (!patientName || !patientMrn || !ward || !bed || !doctor || !admissionDate) {
                 alert('Please fill in all required fields.')
                 return
             }
 
-            const bedAlreadyOccupied = admittedBeds.includes(`${ward} - ${bed}`)
+            const selectedPatient = registeredPatients.find(
+                (patient) =>
+                    patient.name.toLowerCase() === patientName.trim().toLowerCase() &&
+                    patient.medicalRecordNumber === patientMrn
+            )
 
-            if (bedAlreadyOccupied) {
-                alert('This bed is already occupied. Please select another bed.')
+            if (!selectedPatient) {
+                setAdmissionError('Please select a registered patient from the suggestions.')
                 return
             }
 
-            const selectedWardData = wards.find((item) => item.name === ward)
+            setAdmissionError('')
 
-            const newPatient = {
-                bed: `${ward} - ${bed}`,
-                name: patientName,
-                mrn: patientMrn,
-                admitted: admissionDate,
-                doctor,
-                insurance: insurance || 'Not Provided',
-                charges: 'Rs. 0.00',
-                status: 'In Treatment',
-                statusType: 'neutral',
+            const selectedDoctor = registeredDoctors.find(
+                (item) =>
+                    `${item.firstName} ${item.lastName}`.toLowerCase() ===
+                    doctor.trim().toLowerCase()
+            )
+
+            if (!selectedDoctor) {
+                alert('Please select a registered doctor from the suggestions.')
+                return
             }
 
-            setAdmittedBeds((previous) => [...previous, `${ward} - ${bed}`])
-            setCensusPatients((previous) => [newPatient, ...previous])
-            setIsAdmissionModalOpen(false)
-            setActiveView('census')
+            const selectedBed = beds.find(
+                (item) =>
+                    item.ward.name === ward &&
+                    item.bedNumber === Number(bed)
+            )
 
-            setAdmissionForm({
-                patientName: '',
-                patientMrn: '',
-                ward: '',
-                bed: '',
-                doctor: '',
-                admissionDate: '',
-                insurance: '',
-            })
+            if (!selectedBed || selectedBed.status !== 'AVAILABLE') {
+                alert('This bed is not available. Please select another bed.')
+                return
+            }
 
-            alert('Patient admitted successfully!')
+            try {
+                const response = await fetch(
+                    `http://localhost:8080/api/beds/${selectedBed.id}/status?status=OCCUPIED`,
+                    {
+                        method: 'PUT'
+                    }
+                )
+
+                if (!response.ok) {
+                    throw new Error('Failed to update bed status.')
+                }
+
+                const updatedBed = await response.json()
+
+                setBeds((previous) =>
+                    previous.map((item) =>
+                        item.id === updatedBed.id ? updatedBed : item
+                    )
+                )
+
+                const newPatient = {
+                    bed: `${ward} - ${bed}`,
+                    name: patientName,
+                    mrn: patientMrn,
+                    admitted: admissionDate,
+                    doctor,
+                    insurance: insurance || 'Not Provided',
+                    charges: 'Rs. 0.00',
+                    status: 'In Treatment',
+                    statusType: 'neutral',
+                }
+
+                setAdmittedBeds((previous) => [
+                    ...previous,
+                    `${ward} - ${bed}`
+                ])
+
+                setCensusPatients((previous) => [
+                    newPatient,
+                    ...previous
+                ])
+
+                setIsAdmissionModalOpen(false)
+                setActiveView('census')
+
+                setAdmissionForm({
+                    patientName: '',
+                    patientMrn: '',
+                    ward: '',
+                    bed: '',
+                    doctor: '',
+                    admissionDate: '',
+                    insurance: '',
+                })
+
+                alert('Patient admitted successfully!')
+
+            } catch (error) {
+                console.error('Admission error:', error)
+                alert(error.message)
+            }
         }
 
         const [isDischargeModalOpen, setIsDischargeModalOpen] = React.useState(false)
@@ -554,6 +658,24 @@ function Billing() {
         </div>
     )}
 
+    {admissionError && (
+        <div className="billing-error-toast">
+            <span className="material-symbols-outlined">
+                error
+            </span>
+            <div>
+                <strong>Patient Not Selected</strong>
+                <p>{admissionError}</p>
+            </div>
+            <button
+                type="button"
+                onClick={() => setAdmissionError('')}
+            >
+                ×
+            </button>
+        </div>
+    )}
+
     {bedSuccess && (
         <div className="billing-success-toast">
             <span className="material-symbols-outlined">
@@ -673,15 +795,64 @@ function Billing() {
                 className="billing-admission-form"
                 onSubmit={handleAdmissionSubmit}
             >
-                <label>
-                Patient Name
-                <input
-                    type="text"
-                    placeholder="Enter patient name"
-                    value={admissionForm.patientName}
-                    onChange={(e) => setAdmissionForm({...admissionForm, patientName: e.target.value})}
-                />
-                </label>
+                <div className="billing-patient-search">
+                    <label>
+                        Patient Name
+
+                        <input
+                            type="text"
+                            placeholder="Enter patient name"
+                            value={admissionForm.patientName}
+                            onChange={(e) => {
+                                setAdmissionForm({
+                                    ...admissionForm,
+                                    patientName: e.target.value,
+                                    patientMrn: ''
+                                })
+                                setAdmissionError('')
+                            }}
+                            autoComplete="off"
+                        />
+
+                        {admissionError && admissionError.includes('patient') && (
+                            <small className="billing-field-error">
+                                Please select a registered patient.
+                            </small>
+                        )}
+                    </label>
+
+                    {admissionForm.patientName.trim() &&
+                        !registeredPatients.some(
+                            (patient) =>
+                            patient.name.toLowerCase() ===
+                            admissionForm.patientName.trim().toLowerCase()
+                        ) && (
+                            <div className="billing-patient-suggestions">
+                            {registeredPatients
+                                .filter((patient) =>
+                                    patient.name.toLowerCase().startsWith(
+                                        admissionForm.patientName.trim().toLowerCase()
+                                    )
+                                )
+                                .map((patient) => (
+                                    <button
+                                        type="button"
+                                        key={patient.id}
+                                        onClick={() =>
+                                            setAdmissionForm({
+                                                ...admissionForm,
+                                                patientName: patient.name,
+                                                patientMrn: patient.medicalRecordNumber
+                                            })
+                                        }
+                                    >
+                                        <strong>{patient.name}</strong>
+                                        <small>{patient.medicalRecordNumber}</small>
+                                    </button>
+                                ))}
+                        </div>
+                    )}
+                </div>
 
                 <label>
                 Patient MRN
@@ -713,26 +884,71 @@ function Billing() {
                     onChange={(e) => setAdmissionForm({...admissionForm, bed: e.target.value})}
                 >
                     <option value="">Select Bed</option>
-                    {wards
-                    .filter((ward) => ward.name === admissionForm.ward)
-                    .flatMap((ward) => Array.from({length: ward.totalBeds}, (_, index) => {
-                        const status = index < ward.occupied ? 'occupied' : index < ward.occupied + ward.cleaning ? 'cleaning' : 'available'
-                        return status === 'available' ? (
-                        <option key={index} value={index + 1}>Bed {index + 1}</option>
-                        ) : null
-                    }))}
+                    {beds
+                        .filter((bed) =>
+                            bed.ward.name === admissionForm.ward &&
+                            bed.status === 'AVAILABLE'
+                        )
+                        .map((bed) => (
+                            <option key={bed.id} value={bed.bedNumber}>
+                                Bed {bed.bedNumber}
+                            </option>
+                        ))}
                 </select>
                 </label>
 
-                <label>
-                Attending Doctor
-                <input
-                    type="text"
-                    placeholder="Enter doctor name"
-                    value={admissionForm.doctor}
-                    onChange={(e) => setAdmissionForm({...admissionForm, doctor: e.target.value})}
-                />
-                </label>
+                <div className="billing-patient-search">
+                    <label>
+                        Attending Doctor
+
+                        <input
+                            type="text"
+                            placeholder="Enter doctor name"
+                            value={admissionForm.doctor}
+                            onChange={(e) =>
+                                setAdmissionForm({
+                                    ...admissionForm,
+                                    doctor: e.target.value
+                                })
+                            }
+                            autoComplete="off"
+                        />
+                    </label>
+
+                    {admissionForm.doctor.trim() &&
+                        !registeredDoctors.some(
+                            (doctor) =>
+                            `${doctor.firstName} ${doctor.lastName}`.toLowerCase() ===
+                            admissionForm.doctor.trim().toLowerCase()
+                        ) && (
+                            <div className="billing-patient-suggestions">
+                            {registeredDoctors
+                                .filter((doctor) =>
+                                    `${doctor.firstName} ${doctor.lastName}`
+                                        .toLowerCase()
+                                        .startsWith(admissionForm.doctor.trim().toLowerCase())
+                                )
+                                .map((doctor) => (
+                                    <button
+                                        type="button"
+                                        key={doctor.id}
+                                        onClick={() =>
+                                            setAdmissionForm({
+                                                ...admissionForm,
+                                                doctor: `${doctor.firstName} ${doctor.lastName}`
+                                            })
+                                        }
+                                    >
+                                        <strong>
+                                            {doctor.firstName} {doctor.lastName}
+                                        </strong>
+
+                                        <small>{doctor.specialization}</small>
+                                    </button>
+                                ))}
+                        </div>
+                    )}
+                </div>
 
                 <label>
                 Admission Date
