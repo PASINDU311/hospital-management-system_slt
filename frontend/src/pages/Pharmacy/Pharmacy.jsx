@@ -619,6 +619,28 @@ function Pharmacy() {
         }
     };
 
+    const handleUpdatePurchaseOrderStatus = async (orderId, status) => {
+        try {
+            await api.put(`/purchase-orders/${orderId}/status`, {
+                status
+            });
+
+            const updatedOrders = await api.get('/purchase-orders');
+            setPurchaseOrders(updatedOrders);
+
+            showToast(
+                status === 'APPROVED'
+                    ? 'Purchase order approved successfully!'
+                    : 'Purchase order rejected successfully!'
+            );
+        } catch (error) {
+            showToast(
+                error.message || 'Failed to update purchase order status.',
+                'error'
+            );
+        }
+    };
+
     const handleAddMedicine = async (event) => {
         event.preventDefault();
 
@@ -1663,7 +1685,7 @@ function Pharmacy() {
 
                             <button
                                 type="button"
-                                className="primary"
+                                className="po-create-btn"
                                 onClick={() => setIsPurchaseOrderModalOpen(true)}
                             >
                                 + Create Purchase Order
@@ -1681,6 +1703,7 @@ function Pharmacy() {
                             <th>Order Quantity</th>
                             <th>Order Date</th>
                             <th>Status</th>
+                            <th>Actions</th>
                         </tr>
                         </thead>
 
@@ -1708,6 +1731,34 @@ function Pharmacy() {
                                             }`}>
                                                 {order.status}
                                             </span>
+                                        </td>
+
+                                        <td>
+                                            {order.status === 'PENDING' ? (
+                                                <div style={{ display: 'flex', gap: '8px' }}>
+                                                    <button
+                                                        type="button"
+                                                        className="po-approve-btn"
+                                                        onClick={() =>
+                                                            handleUpdatePurchaseOrderStatus(order.id, 'APPROVED')
+                                                        }
+                                                    >
+                                                        Approve
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        className="po-reject-btn"
+                                                        onClick={() =>
+                                                            handleUpdatePurchaseOrderStatus(order.id, 'REJECTED')
+                                                        }
+                                                    >
+                                                        Reject
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <span>—</span>
+                                            )}
                                         </td>
                                     </tr>
                                 ))

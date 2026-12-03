@@ -649,3 +649,63 @@
 .pharmacy-dispense-btn:active {
     transform: scale(0.97);
 }
+
+/* Purchase Order Action Buttons */
+
+.po-approve-btn,
+.po-reject-btn {
+    padding: 8px 16px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.2s ease;
+}
+
+/* Approve Button */
+.po-approve-btn {
+    background-color: #e8f5e9;
+    color: #2e7d32;
+    border-color: #c8e6c9;
+}
+
+.po-approve-btn:hover {
+    background-color: #c8e6c9;
+}
+
+/* Reject Button */
+.po-reject-btn {
+    background-color: #ffebee;
+    color: #c62828;
+    border-color: #ffcdd2;
+}
+
+.po-reject-btn:hover {
+    background-color: #ffcdd2;
+}
+
+/* Create Purchase Order Button */
+
+.po-create-btn {
+    background-color: #0f766e;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    padding: 11px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 5px rgba(15, 118, 110, 0.15);
+}
+
+.po-create-btn:hover {
+    background-color: #115e59;
+    box-shadow: 0 4px 8px rgba(15, 118, 110, 0.2);
+    transform: translateY(-1px);
+}
+
+.po-create-btn:active {
+    transform: translateY(0);
+}
