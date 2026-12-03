@@ -58,12 +58,33 @@ public class MedicineService {
 
         Medicine existingMedicine = getMedicineById(id);
 
-        existingMedicine.setName(updatedMedicine.getName());
-        existingMedicine.setBrand(updatedMedicine.getBrand());
-        existingMedicine.setCategory(updatedMedicine.getCategory());
-        existingMedicine.setDosageForm(updatedMedicine.getDosageForm());
-        existingMedicine.setStrength(updatedMedicine.getStrength());
-        existingMedicine.setReorderLevel(updatedMedicine.getReorderLevel());
+        if (updatedMedicine.getName() != null) {
+            existingMedicine.setName(updatedMedicine.getName());
+        }
+
+        if (updatedMedicine.getBrand() != null) {
+            existingMedicine.setBrand(updatedMedicine.getBrand());
+        }
+
+        if (updatedMedicine.getCategory() != null) {
+            existingMedicine.setCategory(updatedMedicine.getCategory());
+        }
+
+        if (updatedMedicine.getDosageForm() != null) {
+            existingMedicine.setDosageForm(updatedMedicine.getDosageForm());
+        }
+
+        if (updatedMedicine.getStrength() != null) {
+            existingMedicine.setStrength(updatedMedicine.getStrength());
+        }
+
+        if (updatedMedicine.getReorderLevel() != null) {
+            existingMedicine.setReorderLevel(updatedMedicine.getReorderLevel());
+        }
+
+        if (updatedMedicine.getActive() != null) {
+            existingMedicine.setActive(updatedMedicine.getActive());
+        }
 
         return medicineRepository.save(existingMedicine);
     }

@@ -11,6 +11,23 @@ function Pharmacy() {
     const [isDispenseModalOpen, setIsDispenseModalOpen] = useState(false)
     const [isConfirmDispenseModalOpen, setIsConfirmDispenseModalOpen] = useState(false)
     const [isStockModalOpen, setIsStockModalOpen] = useState(false)
+    const [isMedicineModalOpen, setIsMedicineModalOpen] = useState(false)
+    const [medicineForm, setMedicineForm] = useState({
+        name: '',
+        brand: '',
+        category: '',
+        strength: '',
+        dosageForm: '',
+        reorderLevel: ''
+    });
+    const [isPurchaseOrderModalOpen, setIsPurchaseOrderModalOpen] = useState(false)
+    const [purchaseOrderForm, setPurchaseOrderForm] = useState({
+        poNumber: '',
+        supplierName: '',
+        medicine: '',
+        orderQuantity: '',
+        unitCost: ''
+    });
     const [stockForm, setStockForm] = useState({
         supplierName: '',
         medicine: '',
@@ -21,6 +38,7 @@ function Pharmacy() {
     })
     const [dispensedPrescriptions, setDispensedPrescriptions] = useState([])
     const [prescriptionQueue, setPrescriptionQueue] = useState([]);
+    const [purchaseOrders, setPurchaseOrders] = useState([]);
 
     const [dispenseForm, setDispenseForm] = useState({
         patientName: '',
@@ -261,6 +279,20 @@ function Pharmacy() {
         };
 
         loadPrescriptionQueue();
+    }, []);
+
+    useEffect(() => {
+        const loadPurchaseOrders = async () => {
+            try {
+                const data = await api.get('/purchase-orders');
+                setPurchaseOrders(data);
+            } catch (error) {
+                console.error('Failed to load purchase orders:', error);
+                showToast('Failed to load purchase orders.', 'error');
+            }
+        };
+
+        loadPurchaseOrders();
     }, []);
 
     const today = new Date();
@@ -543,6 +575,98 @@ function Pharmacy() {
         showToast('Stock shipment received successfully!', 'success');
     }
 
+    const handleCreatePurchaseOrder = async (event) => {
+        event.preventDefault();
+
+        const { poNumber, supplierName, medicine, orderQuantity, unitCost } = purchaseOrderForm;
+
+        const selectedMedicine = medicines.find(
+            (item) => item.name === medicine
+        );
+
+        if (!poNumber.trim() || !supplierName.trim() || !selectedMedicine ||
+            !orderQuantity || Number(orderQuantity) <= 0 ||
+            unitCost === '' || Number(unitCost) < 0) {
+            showToast('Please complete all required fields.', 'error');
+            return;
+        }
+
+        try {
+            await api.post('/purchase-orders', {
+                poNumber,
+                supplierName,
+                medicine: { id: selectedMedicine.id },
+                orderQuantity: Number(orderQuantity),
+                unitCost: Number(unitCost),
+                status: 'PENDING'
+            });
+
+            const updatedOrders = await api.get('/purchase-orders');
+            setPurchaseOrders(updatedOrders);
+
+            setPurchaseOrderForm({
+                poNumber: '',
+                supplierName: '',
+                medicine: '',
+                orderQuantity: '',
+                unitCost: ''
+            });
+
+            setIsPurchaseOrderModalOpen(false);
+            showToast('Purchase Order created successfully!');
+        } catch (error) {
+            showToast(error.message || 'Failed to create Purchase Order.', 'error');
+        }
+    };
+
+    const handleAddMedicine = async (event) => {
+        event.preventDefault();
+
+        const { name, brand, category, strength, dosageForm, reorderLevel } = medicineForm;
+
+        if (
+            !name.trim() ||
+            !brand.trim() ||
+            !category.trim() ||
+            !strength.trim() ||
+            !dosageForm.trim() ||
+            reorderLevel === '' ||
+            Number(reorderLevel) < 0
+        ) {
+            showToast('Please complete all required fields.', 'error');
+            return;
+        }
+
+        try {
+            await api.post('/medicines', {
+                name,
+                brand,
+                category,
+                strength,
+                dosageForm,
+                reorderLevel: Number(reorderLevel),
+                active: true
+            });
+
+            const updatedMedicines = await api.get('/medicines/active');
+            setMedicines(updatedMedicines);
+
+            setMedicineForm({
+                name: '',
+                brand: '',
+                category: '',
+                strength: '',
+                dosageForm: '',
+                reorderLevel: ''
+            });
+
+            setIsMedicineModalOpen(false);
+            showToast('Medicine added successfully!');
+        } catch (error) {
+            showToast(error.message || 'Failed to add medicine.', 'error');
+        }
+    };
+
   return (
     <main className="pharmacy-page">
 
@@ -696,6 +820,251 @@ function Pharmacy() {
                     </button>
                     </div>
                 </form>
+                </div>
+            </div>
+        )}
+
+        {isMedicineModalOpen && (
+            <div className="pharmacy-modal-overlay">
+                <div className="pharmacy-modal">
+                    <div className="pharmacy-modal-header">
+                        <div>
+                            <h2>Add New Medicine</h2>
+                            <p>Enter medicine information</p>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => setIsMedicineModalOpen(false)}
+                        >
+                            ✕
+                        </button>
+                    </div>
+
+                    <form
+                        className="pharmacy-modal-form"
+                        onSubmit={handleAddMedicine}
+                    >
+                        <label>
+                            Medicine Name
+                            <input
+                                type="text"
+                                placeholder="e.g. Paracetamol"
+                                value={medicineForm.name}
+                                onChange={(event) => setMedicineForm({
+                                    ...medicineForm,
+                                    name: event.target.value
+                                })}
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            Brand
+                            <input
+                                type="text"
+                                placeholder="e.g. Panadol"
+                                value={medicineForm.brand}
+                                onChange={(event) => setMedicineForm({
+                                    ...medicineForm,
+                                    brand: event.target.value
+                                })}
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            Category
+                            <input
+                                type="text"
+                                placeholder="e.g. Analgesic"
+                                value={medicineForm.category}
+                                onChange={(event) => setMedicineForm({
+                                    ...medicineForm,
+                                    category: event.target.value
+                                })}
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            Strength
+                            <input
+                                type="text"
+                                placeholder="e.g. 500mg"
+                                value={medicineForm.strength}
+                                onChange={(event) => setMedicineForm({
+                                    ...medicineForm,
+                                    strength: event.target.value
+                                })}
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            Dosage Form
+                            <select
+                                value={medicineForm.dosageForm}
+                                onChange={(event) => setMedicineForm({
+                                    ...medicineForm,
+                                    dosageForm: event.target.value
+                                })}
+                                required
+                            >
+                                <option value="">Select dosage form</option>
+                                <option value="Tablet">Tablet</option>
+                                <option value="Capsule">Capsule</option>
+                                <option value="Syrup">Syrup</option>
+                                <option value="Injection">Injection</option>
+                                <option value="Cream">Cream</option>
+                                <option value="Drops">Drops</option>
+                            </select>
+                        </label>
+
+                        <label>
+                            Reorder Level
+                            <input
+                                type="number"
+                                min="0"
+                                placeholder="e.g. 50"
+                                value={medicineForm.reorderLevel}
+                                onChange={(event) => setMedicineForm({
+                                    ...medicineForm,
+                                    reorderLevel: event.target.value
+                                })}
+                                required
+                            />
+                        </label>
+
+                        <div className="pharmacy-modal-actions">
+                            <button
+                                type="button"
+                                onClick={() => setIsMedicineModalOpen(false)}
+                            >
+                                Cancel
+                            </button>
+
+                            <button type="submit" className="primary">
+                                Save Medicine
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        )}
+
+        {isPurchaseOrderModalOpen && (
+            <div className="pharmacy-modal-overlay">
+                <div className="pharmacy-modal">
+                    <div className="pharmacy-modal-header">
+                        <div>
+                            <h2>Create Purchase Order</h2>
+                            <p>Enter supplier and medicine order details</p>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => setIsPurchaseOrderModalOpen(false)}
+                        >
+                            ✕
+                        </button>
+                    </div>
+
+                    <form
+                        className="pharmacy-modal-form"
+                        onSubmit={handleCreatePurchaseOrder}
+                    >
+                       <label>
+                            PO Number
+                            <input
+                                type="text"
+                                placeholder="e.g. PO-2026-002"
+                                value={purchaseOrderForm.poNumber}
+                                onChange={(event) => setPurchaseOrderForm({
+                                    ...purchaseOrderForm,
+                                    poNumber: event.target.value
+                                })}
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            Supplier Name
+                            <input
+                                type="text"
+                                placeholder="Enter supplier name"
+                                value={purchaseOrderForm.supplierName}
+                                onChange={(event) => setPurchaseOrderForm({
+                                    ...purchaseOrderForm,
+                                    supplierName: event.target.value
+                                })}
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            Medicine
+                            <select
+                                value={purchaseOrderForm.medicine}
+                                onChange={(event) => setPurchaseOrderForm({
+                                    ...purchaseOrderForm,
+                                    medicine: event.target.value
+                                })}
+                                required
+                            >
+                                <option value="">Select medicine</option>
+                                {medicines.map((medicine) => (
+                                    <option key={medicine.id} value={medicine.name}>
+                                        {medicine.name} {medicine.strength}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+
+                        <label>
+                            Order Quantity
+                            <input
+                                type="number"
+                                min="1"
+                                placeholder="Enter quantity"
+                                value={purchaseOrderForm.orderQuantity}
+                                onChange={(event) => setPurchaseOrderForm({
+                                    ...purchaseOrderForm,
+                                    orderQuantity: event.target.value
+                                })}
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            Unit Cost (LKR)
+                            <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                placeholder="Enter unit cost"
+                                value={purchaseOrderForm.unitCost}
+                                onChange={(event) => setPurchaseOrderForm({
+                                    ...purchaseOrderForm,
+                                    unitCost: event.target.value
+                                })}
+                                required
+                            />
+                        </label>
+
+                        <div className="pharmacy-modal-actions">
+                            <button
+                                type="button"
+                                onClick={() => setIsPurchaseOrderModalOpen(false)}
+                            >
+                                Cancel
+                            </button>
+
+                            <button type="submit" className="primary">
+                                Create Purchase Order
+                            </button>
+                        </div> 
+                    </form>
                 </div>
             </div>
         )}
@@ -983,6 +1352,12 @@ function Pharmacy() {
                 </button>
                 <button
                     type="button"
+                    onClick={() => setIsMedicineModalOpen(true)}
+                >
+                    + Add New Medicine
+                </button>
+                <button
+                    type="button"
                     className="primary"
                     onClick={() => setIsDispenseModalOpen(true)}
                 >
@@ -1060,7 +1435,7 @@ function Pharmacy() {
                     className={activeTab === 'orders' ? 'active' : ''}
                     onClick={() => setActiveTab('orders')}
                 >
-                    Automated POs <span>6</span>
+                    Automated POs <span>{purchaseOrders.length}</span>
                 </button>
 
                 <button
@@ -1278,8 +1653,22 @@ function Pharmacy() {
             {activeTab === 'orders' && (
                 <div className="pharmacy-stock-section">
                     <div className="pharmacy-stock-heading">
-                    <h2>Automated Purchase Orders</h2>
-                    <span>6 Purchase Orders Pending</span>
+                        <h2>Automated Purchase Orders</h2>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                            <span>
+                                {purchaseOrders.filter((order) => order.status === 'PENDING').length}
+                                {' '}Purchase Orders Pending
+                            </span>
+
+                            <button
+                                type="button"
+                                className="primary"
+                                onClick={() => setIsPurchaseOrderModalOpen(true)}
+                            >
+                                + Create Purchase Order
+                            </button>
+                        </div>
                     </div>
 
                     <div className="pharmacy-table-wrapper">
@@ -1296,38 +1685,39 @@ function Pharmacy() {
                         </thead>
 
                         <tbody>
-                        <tr>
-                            <td>PO-2026-001</td>
-                            <td>State Pharmaceuticals</td>
-                            <td>Ceftriaxone 1g</td>
-                            <td>500 Vials</td>
-                            <td>16 Nov 2026</td>
-                            <td>
-                            <span className="stock-badge low">Pending Approval</span>
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>PO-2026-002</td>
-                            <td>Healthguard Suppliers</td>
-                            <td>Metformin 500mg</td>
-                            <td>1,000 Tabs</td>
-                            <td>15 Nov 2026</td>
-                            <td>
-                            <span className="stock-badge healthy">Approved</span>
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>PO-2026-003</td>
-                            <td>Medical Supplies Lanka</td>
-                            <td>Norepinephrine 4mg/4mL</td>
-                            <td>100 Amps</td>
-                            <td>14 Nov 2026</td>
-                            <td>
-                            <span className="stock-badge critical">Urgent Order</span>
-                            </td>
-                        </tr>
+                            {purchaseOrders.length > 0 ? (
+                                purchaseOrders.map((order) => (
+                                    <tr key={order.id}>
+                                        <td>{order.poNumber}</td>
+                                        <td>{order.supplierName}</td>
+                                        <td>
+                                            {order.medicine?.name || 'N/A'}
+                                            {order.medicine?.strength
+                                                ? ` ${order.medicine.strength}`
+                                                : ''}
+                                        </td>
+                                        <td>{order.orderQuantity}</td>
+                                        <td>{order.orderDate}</td>
+                                        <td>
+                                            <span className={`stock-badge ${
+                                                order.status === 'APPROVED'
+                                                    ? 'healthy'
+                                                    : order.status === 'PENDING'
+                                                        ? 'low'
+                                                        : 'critical'
+                                            }`}>
+                                                {order.status}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr>
+                                    <td colSpan="6" className="pharmacy-empty-state">
+                                        No purchase orders found.
+                                    </td>
+                                </tr>
+                            )}
                         </tbody>
                     </table>
                     </div>
