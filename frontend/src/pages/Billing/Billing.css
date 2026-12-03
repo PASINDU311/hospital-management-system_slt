@@ -483,6 +483,11 @@
   color: #b45309;
 }
 
+.billing-bed.reserved {
+  background: #f3e8ff;
+  color: #9333ea;
+}
+
 .billing-ward-footer {
   display: flex;
   align-items: center;

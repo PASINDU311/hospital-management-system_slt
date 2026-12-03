@@ -36,6 +36,8 @@ function Billing() {
     const [paymentHistory, setPaymentHistory] = React.useState([])
 
     const [paymentSuccess, setPaymentSuccess] = React.useState(false)
+    const [bedSuccess, setBedSuccess] = React.useState(false)
+    const [bedSuccessMessage, setBedSuccessMessage] = React.useState('')
     const [paymentError, setPaymentError] = React.useState('')
 
     const [censusPatients, setCensusPatients] = React.useState([
@@ -87,48 +89,137 @@ function Billing() {
 
     const [admittedBeds, setAdmittedBeds] = React.useState([])
 
-      const wards = [
-            { name: 'General Ward A', beds: 20, occupied: 16, cleaning: 2 },
-            { name: 'General Ward B', beds: 20, occupied: 14, cleaning: 1 },
-            { name: 'Surgical Ward', beds: 16, occupied: 13, cleaning: 1 },
-            { name: 'Medical Ward', beds: 24, occupied: 20, cleaning: 2 },
-            { name: 'ICU', beds: 12, occupied: 10, cleaning: 1 },
-            { name: 'Pediatric Ward', beds: 18, occupied: 12, cleaning: 2 },
-        ]
+    const [wards, setWards] = React.useState([])
+    const [beds, setBeds] = React.useState([])
+
+    React.useEffect(() => {
+        const fetchWards = async () => {
+            try {
+                const response = await fetch('http://localhost:8080/api/wards')
+                if (!response.ok) {
+                    throw new Error('Failed to fetch wards')
+                }
+                const data = await response.json()
+                setWards(data)
+            } catch (error) {
+                console.error('Error fetching wards:', error)
+            }
+        }
+
+        const fetchBeds = async () => {
+            try {
+                const response = await fetch('http://localhost:8080/api/beds')
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch beds')
+                }
+
+                const data = await response.json()
+                setBeds(data)
+
+            } catch (error) {
+                console.error('Error fetching beds:', error)
+            }
+        }
+
+        fetchWards()
+        fetchBeds()
+    }, [])
 
         const filteredWards = wards
             .filter((ward) =>
                 selectedWard === 'All Wards' || ward.name === selectedWard
             )
             .map((ward) => {
-                const beds = Array.from({ length: ward.beds }, (_, index) => {
-                    const isNewlyOccupied = admittedBeds.includes(
-                        `${ward.name} - ${index + 1}`
+                const wardBeds = beds
+                    .filter((bed) => bed.ward.id === ward.id)
+                    .map((bed) => ({
+                        number: bed.bedNumber,
+                        status: bed.status.toLowerCase()
+                    }))
+                    .filter((bed) => {
+                        const matchesStatus =
+                            selectedBedStatus === 'All Bed States' ||
+                            bed.status === selectedBedStatus.toLowerCase()
+
+                        const matchesSearch =
+                            `bed ${bed.number}`.includes(bedSearch.trim().toLowerCase()) ||
+                            String(bed.number).includes(bedSearch.trim())
+
+                        return matchesStatus && (!bedSearch.trim() || matchesSearch)
+                    })
+
+                return { ...ward, filteredBeds: wardBeds }
+            })
+            
+        const [isAddBedModalOpen, setIsAddBedModalOpen] = React.useState(false)
+        const [selectedBedWard, setSelectedBedWard] = React.useState(null)
+        const [bedsToAdd, setBedsToAdd] = React.useState(1)
+
+        const handleAddBeds = async () => {
+            if (!selectedBedWard || bedsToAdd < 1) {
+                alert('Please enter a valid number of beds.')
+                return
+            }
+
+            const existingBeds = beds.filter(
+                (bed) => bed.ward.id === selectedBedWard.id
+            )
+
+            const remainingBeds = selectedBedWard.totalBeds - existingBeds.length
+
+            if (bedsToAdd > remainingBeds) {
+                alert(`You can only add ${remainingBeds} more beds to this ward.`)
+                return
+            }
+
+            const highestBedNumber = existingBeds.reduce(
+                (max, bed) => Math.max(max, bed.bedNumber),
+                0
+            )
+
+            try {
+                for (let i = 1; i <= bedsToAdd; i++) {
+                    const params = new URLSearchParams({
+                        wardId: selectedBedWard.id,
+                        bedNumber: highestBedNumber + i
+                    })
+
+                    const response = await fetch(
+                        `http://localhost:8080/api/beds?${params}`,
+                        { method: 'POST' }
                     )
 
-                    const status = isNewlyOccupied
-                        ? 'occupied'
-                        : index < ward.occupied
-                        ? 'occupied'
-                        : index < ward.occupied + ward.cleaning
-                        ? 'cleaning'
-                        : 'available'
-                    return { number: index + 1, status }
-                }).filter((bed) => {
-                    const matchesStatus =
-                        selectedBedStatus === 'All Bed States' ||
-                        bed.status === selectedBedStatus.toLowerCase()
+                    if (!response.ok) {
+                        throw new Error(`Failed to create bed ${highestBedNumber + i}`)
+                    }
+                }
 
-                    const matchesSearch =
-                        `bed ${bed.number}`.includes(bedSearch.trim().toLowerCase()) ||
-                        String(bed.number).includes(bedSearch.trim())
+                const response = await fetch('http://localhost:8080/api/beds')
 
-                    return matchesStatus && (!bedSearch.trim() || matchesSearch)
-                })
+                if (!response.ok) {
+                    throw new Error('Failed to refresh beds')
+                }
 
-                return { ...ward, filteredBeds: beds }
-            })
-            .filter((ward) => ward.filteredBeds.length > 0)
+                const updatedBeds = await response.json()
+                setBeds(updatedBeds)
+
+                setIsAddBedModalOpen(false)
+                setSelectedBedWard(null)
+
+                setBedSuccessMessage(
+                    `${bedsToAdd} new beds added successfully to ${selectedBedWard.name}.`
+                )
+                setBedSuccess(true)
+
+                setTimeout(() => {
+                    setBedSuccess(false)
+                }, 3000)
+            } catch (error) {
+                console.error('Error adding beds:', error)
+                alert(error.message)
+            }
+        }
 
         const handleAdmissionSubmit = (e) => {
             e.preventDefault()
@@ -463,6 +554,26 @@ function Billing() {
         </div>
     )}
 
+    {bedSuccess && (
+        <div className="billing-success-toast">
+            <span className="material-symbols-outlined">
+                check_circle
+            </span>
+
+            <div>
+                <strong>Beds Added Successfully!</strong>
+                <p>{bedSuccessMessage}</p>
+            </div>
+
+            <button
+                type="button"
+                onClick={() => setBedSuccess(false)}
+            >
+                ×
+            </button>
+        </div>
+    )}
+
     {paymentError && (
         <div className="billing-error-toast">
             <span className="material-symbols-outlined">
@@ -481,7 +592,65 @@ function Billing() {
         </div>
     )}
 
+    {isAddBedModalOpen && selectedBedWard && (
+        <div className="billing-modal-overlay">
+            <div className="billing-modal">
+                <div className="billing-modal-header">
+                    <div>
+                        <h2>Add Beds</h2>
+                        <p>Add new beds to {selectedBedWard.name}</p>
+                    </div>
 
+                    <button
+                        type="button"
+                        className="billing-modal-close"
+                        onClick={() => setIsAddBedModalOpen(false)}
+                    >
+                        ×
+                    </button>
+                </div>
+
+                <form className="billing-admission-form">
+                    <label>
+                        Ward Name
+                        <input
+                            type="text"
+                            value={selectedBedWard.name}
+                            readOnly
+                        />
+                    </label>
+
+                    <label>
+                        Number of Beds to Add
+                        <input
+                            type="number"
+                            min="1"
+                            value={bedsToAdd}
+                            onChange={(e) => setBedsToAdd(Number(e.target.value))}
+                            required
+                        />
+                    </label>
+
+                    <div className="billing-modal-actions">
+                        <button
+                            type="button"
+                            onClick={() => setIsAddBedModalOpen(false)}
+                        >
+                            Cancel
+                        </button>
+
+                        <button
+                            type="button"
+                            className="primary"
+                            onClick={handleAddBeds}
+                        >
+                            Save Beds
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    )}
 
     {isAdmissionModalOpen && (
         <div className="billing-modal-overlay">
@@ -546,7 +715,7 @@ function Billing() {
                     <option value="">Select Bed</option>
                     {wards
                     .filter((ward) => ward.name === admissionForm.ward)
-                    .flatMap((ward) => Array.from({length: ward.beds}, (_, index) => {
+                    .flatMap((ward) => Array.from({length: ward.totalBeds}, (_, index) => {
                         const status = index < ward.occupied ? 'occupied' : index < ward.occupied + ward.cleaning ? 'cleaning' : 'available'
                         return status === 'available' ? (
                         <option key={index} value={index + 1}>Bed {index + 1}</option>
@@ -751,9 +920,21 @@ function Billing() {
                         <div className="billing-ward-heading">
                             <div>
                             <h3>{ward.name}</h3>
-                            <p>{ward.beds} Total Beds</p>
+                            <p>
+                                {beds.filter((bed) => bed.ward.id === ward.id).length} Total Beds
+                            </p>
                             </div>
-                            <span className="material-symbols-outlined">local_hospital</span>
+                            <button
+                                type="button"
+                                className="billing-add-bed-btn"
+                                onClick={() => {
+                                    setSelectedBedWard(ward)
+                                    setBedsToAdd(1)
+                                    setIsAddBedModalOpen(true)
+                                }}
+                            >
+                                <span className="material-symbols-outlined">add_box</span>
+                            </button>
                         </div>
 
                         <div className="billing-bed-grid">
