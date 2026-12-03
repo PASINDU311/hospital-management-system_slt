@@ -327,6 +327,15 @@ function Pharmacy() {
         return matchesSearch && matchesCategory && matchesStockLevel
     })
 
+    const pendingPrescriptionCount = prescriptionQueue.filter(
+        (prescription) =>
+            !prescription.status || prescription.status === 'PENDING'
+    ).length;
+
+    const zeroStockMedicineCount = medicinesWithStock.filter(
+        (medicine) => medicine.stock === 0
+    ).length;
+
     const handleDispensePrescription = async (event) => {
         event.preventDefault();
 
@@ -986,7 +995,7 @@ function Pharmacy() {
 
             <div className="pharmacy-summary-card">
                 <span>Prescription Queue</span>
-                <h2>84 <small>Orders Pending</small></h2>
+                <h2>{pendingPrescriptionCount} <small>Orders Pending</small></h2>
                 <p>42 STAT · 32 Outpatient · 10 Discharge</p>
             </div>
 
@@ -1009,12 +1018,12 @@ function Pharmacy() {
                         <small> Expired Batches</small>
                     </h2>
                 </div>
-                <p>3 Critical Zero Stock Items</p>
+                <p>{zeroStockMedicineCount} Critical Zero Stock Items</p>
             </div>
 
             <div className="pharmacy-summary-card expiry-card">
                 <span>Batch Expiry Watch</span>
-                <h2>8 <small>Batches under 30 days</small></h2>
+                <h2>{expiringBatches.length} <small>Batches under 30 days</small></h2>
                 <p>Estimated Value at Risk: Rs. 6,420</p>
             </div>
 
@@ -1027,7 +1036,7 @@ function Pharmacy() {
                     className={activeTab === 'dispensing' ? 'active' : ''}
                     onClick={() => setActiveTab('dispensing')}
                 >
-                    Dispensing Queue <span>84</span>
+                    Dispensing Queue <span>{pendingPrescriptionCount}</span>
                 </button>
 
                 <button
@@ -1035,7 +1044,7 @@ function Pharmacy() {
                     className={activeTab === 'formulary' ? 'active' : ''}
                     onClick={() => setActiveTab('formulary')}
                 >
-                    Formulary & Stock <span>3,420</span>
+                    Formulary & Stock <span>{medicines.length}</span>
                 </button>
 
                 <button
@@ -1099,7 +1108,7 @@ function Pharmacy() {
                 <div className="pharmacy-stock-section">
                     <div className="pharmacy-stock-heading">
                     <h2>Prescription Dispensing Queue</h2>
-                    <span>84 Pending Prescriptions</span>
+                    <span>{pendingPrescriptionCount} Pending Prescriptions</span>
                     </div>
 
                     <div className="pharmacy-table-wrapper">
