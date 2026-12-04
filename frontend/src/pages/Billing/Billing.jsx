@@ -94,6 +94,8 @@ function Billing() {
     const [beds, setBeds] = React.useState([])
     const [registeredPatients, setRegisteredPatients] = React.useState([])
     const [registeredDoctors, setRegisteredDoctors] = React.useState([])
+    const [admissionSuccess, setAdmissionSuccess] = React.useState(false)
+    const [admissionSuccessMessage, setAdmissionSuccessMessage] = React.useState('')
 
     React.useEffect(() => {
         const fetchPatients = async () => {
@@ -296,9 +298,11 @@ function Billing() {
             )
 
             if (!selectedDoctor) {
-                alert('Please select a registered doctor from the suggestions.')
+                setAdmissionError('Please select a registered doctor from the suggestions.')
                 return
             }
+
+            setAdmissionError('')
 
             const selectedBed = beds.find(
                 (item) =>
@@ -366,7 +370,15 @@ function Billing() {
                     insurance: '',
                 })
 
-                alert('Patient admitted successfully!')
+                setAdmissionSuccessMessage(
+                    `${patientName} has been admitted to ${ward} - Bed ${bed}.`
+                )
+
+                setAdmissionSuccess(true)
+
+                setTimeout(() => {
+                    setAdmissionSuccess(false)
+                }, 4000)
 
             } catch (error) {
                 console.error('Admission error:', error)
@@ -664,12 +676,34 @@ function Billing() {
                 error
             </span>
             <div>
-                <strong>Patient Not Selected</strong>
+                <strong>
+                    {admissionError.toLowerCase().includes('doctor')
+                        ? 'Doctor Not Selected'
+                        : 'Patient Not Selected'}
+                </strong>
                 <p>{admissionError}</p>
             </div>
             <button
                 type="button"
                 onClick={() => setAdmissionError('')}
+            >
+                ×
+            </button>
+        </div>
+    )}
+
+    {admissionSuccess && (
+        <div className="billing-admission-success-toast">
+            <span className="material-symbols-outlined">
+                check_circle
+            </span>
+            <div>
+                <strong>Patient Admitted Successfully!</strong>
+                <p>{admissionSuccessMessage}</p>
+            </div>
+            <button
+                type="button"
+                onClick={() => setAdmissionSuccess(false)}
             >
                 ×
             </button>
@@ -905,12 +939,13 @@ function Billing() {
                             type="text"
                             placeholder="Enter doctor name"
                             value={admissionForm.doctor}
-                            onChange={(e) =>
+                            onChange={(e) => {
                                 setAdmissionForm({
                                     ...admissionForm,
                                     doctor: e.target.value
                                 })
-                            }
+                                setAdmissionError('')
+                            }}
                             autoComplete="off"
                         />
                     </label>
