@@ -14,11 +14,12 @@ function Billing() {
     const [admissionForm, setAdmissionForm] = React.useState({
         patientName: '',
         patientMrn: '',
+        patientId: '',
         ward: '',
         bed: '',
         doctor: '',
         admissionDate: '',
-        insurance: '',
+        insurance: ''
     })
 
     const [isPaymentModalOpen, setIsPaymentModalOpen] = React.useState(false)
@@ -97,6 +98,55 @@ function Billing() {
     const [admissionSuccess, setAdmissionSuccess] = React.useState(false)
     const [admissionSuccessMessage, setAdmissionSuccessMessage] = React.useState('')
 
+    const fetchAdmissions = async () => {
+            try {
+                const response = await fetch('http://localhost:8080/api/admissions')
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch admissions')
+                }
+
+                const data = await response.json()
+
+                const admissionPatients = data
+                    .filter((admission) => admission.status === 'ADMITTED')
+                    .map((admission) => ({
+                        admissionId: admission.id,
+                        bedId: admission.bed.id,
+                    bed: `${admission.bed.ward.name} - ${admission.bed.bedNumber}`,
+                    name: admission.patient.name,
+                    mrn: admission.patient.medicalRecordNumber,
+                    admitted: admission.admissionDate,
+                    doctor: `${admission.doctor.firstName} ${admission.doctor.lastName}`,
+                    insurance: admission.insurance || 'Not Provided',
+                    charges: 'Rs. 0.00',
+                    status: 'In Treatment',
+                    statusType: 'neutral'
+                }))
+
+                setCensusPatients(admissionPatients)
+
+            } catch (error) {
+                console.error('Error fetching admissions:', error)
+            }
+    }
+
+    const fetchBeds = async () => {
+            try {
+                const response = await fetch('http://localhost:8080/api/beds')
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch beds')
+                }
+
+                const data = await response.json()
+                setBeds(data)
+
+            } catch (error) {
+                console.error('Error fetching beds:', error)
+            }
+    }
+
     React.useEffect(() => {
         const fetchPatients = async () => {
             try {
@@ -143,26 +193,13 @@ function Billing() {
             }
         }
 
-        const fetchBeds = async () => {
-            try {
-                const response = await fetch('http://localhost:8080/api/beds')
-
-                if (!response.ok) {
-                    throw new Error('Failed to fetch beds')
-                }
-
-                const data = await response.json()
-                setBeds(data)
-
-            } catch (error) {
-                console.error('Error fetching beds:', error)
-            }
-        }
+        
 
         fetchWards()
         fetchBeds()
         fetchPatients()
         fetchDoctors()
+        fetchAdmissions()
     }, [])
 
         const filteredWards = wards
@@ -266,9 +303,11 @@ function Billing() {
             const {
                 patientName,
                 patientMrn,
+                patientId,
                 ward,
                 bed,
                 doctor,
+                doctorId,
                 admissionDate,
                 insurance
             } = admissionForm
@@ -316,26 +355,46 @@ function Billing() {
             }
 
             try {
-                const response = await fetch(
-                    `http://localhost:8080/api/beds/${selectedBed.id}/status?status=OCCUPIED`,
-                    {
-                        method: 'PUT'
-                    }
-                )
+                const response = await fetch('http://localhost:8080/api/admissions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        patient: {
+                            id: patientId
+                        },
+                        bed: {
+                            id: selectedBed.id
+                        },
+                        doctor: {
+                            id: doctorId
+                        },
+                        admissionDate,
+                        insurance,
+                        status: 'ADMITTED'
+                    })
+                })
 
                 if (!response.ok) {
-                    throw new Error('Failed to update bed status.')
+                    const errorData = await response.json()
+                    throw new Error(errorData.message || 'Failed to create admission.')
                 }
 
-                const updatedBed = await response.json()
+                const savedAdmission = await response.json()
 
-                setBeds((previous) =>
-                    previous.map((item) =>
-                        item.id === updatedBed.id ? updatedBed : item
-                    )
-                )
+                const bedsResponse = await fetch('http://localhost:8080/api/beds')
+
+                if (!bedsResponse.ok) {
+                    throw new Error('Admission saved, but failed to refresh beds.')
+                }
+
+                const updatedBeds = await bedsResponse.json()
+                setBeds(updatedBeds)
 
                 const newPatient = {
+                    admissionId: savedAdmission.id,
+                    bedId: savedAdmission.bed.id,
                     bed: `${ward} - ${bed}`,
                     name: patientName,
                     mrn: patientMrn,
@@ -363,11 +422,13 @@ function Billing() {
                 setAdmissionForm({
                     patientName: '',
                     patientMrn: '',
+                    patientId: '',
                     ward: '',
                     bed: '',
                     doctor: '',
+                    doctorId: '',
                     admissionDate: '',
-                    insurance: '',
+                    insurance: ''
                 })
 
                 setAdmissionSuccessMessage(
@@ -438,26 +499,38 @@ function Billing() {
             setTimeout(() => setPaymentSuccess(false), 3000)
         }
 
-        const confirmDischarge = () => {
+        const confirmDischarge = async () => {
             if (!selectedDischargePatient) return
 
             const patient = selectedDischargePatient
 
-            setCensusPatients((previous) =>
-                previous.filter((item) => item.mrn !== patient.mrn)
-            )
+            try {
+                const response = await fetch(
+                    `http://localhost:8080/api/admissions/${patient.admissionId}/discharge`,
+                    {
+                        method: 'PUT'
+                    }
+                )
 
-            setAdmittedBeds((previous) =>
-                previous.filter((bed) => bed !== patient.bed)
-            )
+                if (!response.ok) {
+                    throw new Error('Failed to discharge patient')
+                }
 
-            setIsDischargeModalOpen(false)
-            setSelectedDischargePatient(null)
-            setDischargeSuccess(true)
+                await fetchAdmissions()
+                await fetchBeds()
 
-            setTimeout(() => {
-                setDischargeSuccess(false)
-            }, 3000)
+                setIsDischargeModalOpen(false)
+                setSelectedDischargePatient(null)
+                setDischargeSuccess(true)
+
+                setTimeout(() => {
+                    setDischargeSuccess(false)
+                }, 3000)
+
+            } catch (error) {
+                console.error('Discharge error:', error)
+                alert(error.message)
+            }
         }
   const summaryCards = [
     {
@@ -876,7 +949,8 @@ function Billing() {
                                             setAdmissionForm({
                                                 ...admissionForm,
                                                 patientName: patient.name,
-                                                patientMrn: patient.medicalRecordNumber
+                                                patientMrn: patient.medicalRecordNumber,
+                                                patientId: patient.id
                                             })
                                         }
                                     >
@@ -970,7 +1044,8 @@ function Billing() {
                                         onClick={() =>
                                             setAdmissionForm({
                                                 ...admissionForm,
-                                                doctor: `${doctor.firstName} ${doctor.lastName}`
+                                                doctor: `${doctor.firstName} ${doctor.lastName}`,
+                                                doctorId: doctor.id
                                             })
                                         }
                                     >

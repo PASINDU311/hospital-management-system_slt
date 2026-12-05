@@ -1,0 +1,103 @@
+
+package com.hms.hospitalmanagementsystem.service;
+
+import com.hms.hospitalmanagementsystem.entity.Admission;
+import com.hms.hospitalmanagementsystem.entity.Patient;
+import com.hms.hospitalmanagementsystem.entity.Bed;
+import com.hms.hospitalmanagementsystem.entity.Doctor;
+
+import com.hms.hospitalmanagementsystem.repository.AdmissionRepository;
+import com.hms.hospitalmanagementsystem.repository.PatientRepository;
+import com.hms.hospitalmanagementsystem.repository.BedRepository;
+import com.hms.hospitalmanagementsystem.repository.DoctorRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+public class AdmissionService {
+
+    private final AdmissionRepository admissionRepository;
+    private final PatientRepository patientRepository;
+    private final BedRepository bedRepository;
+    private final DoctorRepository doctorRepository;
+
+    public AdmissionService(
+            AdmissionRepository admissionRepository,
+            PatientRepository patientRepository,
+            BedRepository bedRepository,
+            DoctorRepository doctorRepository) {
+
+        this.admissionRepository = admissionRepository;
+        this.patientRepository = patientRepository;
+        this.bedRepository = bedRepository;
+        this.doctorRepository = doctorRepository;
+    }
+
+    @Transactional
+    public Admission createAdmission(Admission admission) {
+
+        Patient patient = patientRepository.findById(
+                admission.getPatient().getId()
+        ).orElseThrow(() ->
+                new RuntimeException("Patient not found"));
+
+        Bed bed = bedRepository.findById(
+                admission.getBed().getId()
+        ).orElseThrow(() ->
+                new RuntimeException("Bed not found"));
+
+        Doctor doctor = doctorRepository.findById(
+                admission.getDoctor().getId()
+        ).orElseThrow(() ->
+                new RuntimeException("Doctor not found"));
+
+        if (!"AVAILABLE".equals(bed.getStatus())) {
+            throw new RuntimeException("Bed is not available");
+        }
+
+        bed.setStatus("OCCUPIED");
+
+        admission.setPatient(patient);
+        admission.setBed(bed);
+        admission.setDoctor(doctor);
+        admission.setStatus("ADMITTED");
+
+        bedRepository.save(bed);
+
+        return admissionRepository.save(admission);
+    }
+
+    @Transactional
+    public Admission dischargeAdmission(Long id) {
+
+        Admission admission = admissionRepository.findById(id)
+                .orElseThrow(() ->
+                        new RuntimeException("Admission not found"));
+
+        if (!"ADMITTED".equals(admission.getStatus())) {
+            throw new RuntimeException("Patient is not currently admitted");
+        }
+
+        Bed bed = admission.getBed();
+
+        admission.setStatus("DISCHARGED");
+        bed.setStatus("AVAILABLE");
+
+        bedRepository.save(bed);
+
+        return admissionRepository.save(admission);
+    }
+
+    public List<Admission> getAllAdmissions() {
+        return admissionRepository.findAll();
+    }
+
+    public Admission getAdmissionById(Long id) {
+        return admissionRepository.findById(id)
+                .orElseThrow(() ->
+                        new RuntimeException("Admission not found"));
+    }
+}
