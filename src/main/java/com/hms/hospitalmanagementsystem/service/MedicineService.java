@@ -78,6 +78,14 @@ public class MedicineService {
             existingMedicine.setStrength(updatedMedicine.getStrength());
         }
 
+        if (updatedMedicine.getUnitPrice() != null) {
+            if (updatedMedicine.getUnitPrice().compareTo(java.math.BigDecimal.ZERO) < 0) {
+                throw new RuntimeException("Unit price cannot be negative.");
+            }
+
+            existingMedicine.setUnitPrice(updatedMedicine.getUnitPrice());
+        }
+
         if (updatedMedicine.getReorderLevel() != null) {
             existingMedicine.setReorderLevel(updatedMedicine.getReorderLevel());
         }

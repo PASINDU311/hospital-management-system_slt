@@ -16,6 +16,12 @@ public class Ward {
     @Column(nullable = false)
     private Integer totalBeds;
 
+    @Column(nullable = false, precision = 10, scale = 2)
+    private java.math.BigDecimal dailyRate = java.math.BigDecimal.ZERO;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private java.math.BigDecimal nursingDailyRate = java.math.BigDecimal.ZERO;
+
     public Ward() {
     }
 
@@ -42,5 +48,21 @@ public class Ward {
 
     public void setTotalBeds(Integer totalBeds) {
         this.totalBeds = totalBeds;
+    }
+
+    public java.math.BigDecimal getDailyRate() {
+        return dailyRate;
+    }
+
+    public void setDailyRate(java.math.BigDecimal dailyRate) {
+        this.dailyRate = dailyRate;
+    }
+
+    public java.math.BigDecimal getNursingDailyRate() {
+        return nursingDailyRate;
+    }
+
+    public void setNursingDailyRate(java.math.BigDecimal nursingDailyRate) {
+        this.nursingDailyRate = nursingDailyRate;
     }
 }

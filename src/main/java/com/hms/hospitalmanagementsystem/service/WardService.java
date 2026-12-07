@@ -3,6 +3,7 @@ package com.hms.hospitalmanagementsystem.service;
 import com.hms.hospitalmanagementsystem.entity.Ward;
 import com.hms.hospitalmanagementsystem.repository.WardRepository;
 import org.springframework.stereotype.Service;
+import java.math.BigDecimal;
 
 import java.util.List;
 
@@ -36,6 +37,35 @@ public class WardService {
         if (wardRepository.existsByNameIgnoreCase(ward.getName())) {
             throw new RuntimeException("Ward already exists");
         }
+
+        return wardRepository.save(ward);
+    }
+
+    public Ward updateDailyRate(Long wardId, BigDecimal dailyRate) {
+
+        Ward ward = wardRepository.findById(wardId)
+                .orElseThrow(() -> new RuntimeException("Ward not found"));
+
+        if (dailyRate == null || dailyRate.compareTo(BigDecimal.ZERO) < 0) {
+            throw new RuntimeException("Daily rate cannot be negative or null");
+        }
+
+        ward.setDailyRate(dailyRate);
+
+        return wardRepository.save(ward);
+    }
+
+    public Ward updateNursingDailyRate(Long wardId, BigDecimal nursingDailyRate) {
+
+        Ward ward = wardRepository.findById(wardId)
+                .orElseThrow(() -> new RuntimeException("Ward not found"));
+
+        if (nursingDailyRate == null ||
+                nursingDailyRate.compareTo(BigDecimal.ZERO) < 0) {
+            throw new RuntimeException("Nursing daily rate cannot be negative or null");
+        }
+
+        ward.setNursingDailyRate(nursingDailyRate);
 
         return wardRepository.save(ward);
     }

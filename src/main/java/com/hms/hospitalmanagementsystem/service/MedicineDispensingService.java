@@ -6,6 +6,8 @@ import com.hms.hospitalmanagementsystem.repository.MedicineDispensingRepository;
 import com.hms.hospitalmanagementsystem.repository.MedicineRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.hms.hospitalmanagementsystem.entity.Patient;
+import com.hms.hospitalmanagementsystem.repository.PatientRepository;
 
 import java.util.List;
 
@@ -14,15 +16,19 @@ public class MedicineDispensingService {
 
     private final MedicineDispensingRepository dispensingRepository;
     private final MedicineRepository medicineRepository;
+    private final PatientRepository patientRepository;
     private final MedicineBatchService batchService;
 
     public MedicineDispensingService(
             MedicineDispensingRepository dispensingRepository,
             MedicineRepository medicineRepository,
-            MedicineBatchService batchService) {
+            MedicineBatchService batchService,
+            PatientRepository patientRepository) {
+
         this.dispensingRepository = dispensingRepository;
         this.medicineRepository = medicineRepository;
         this.batchService = batchService;
+        this.patientRepository = patientRepository;
     }
 
     @Transactional
@@ -53,6 +59,16 @@ public class MedicineDispensingService {
             throw new RuntimeException("Quantity must be greater than zero.");
         }
 
+        if (dispensing.getPatient() == null ||
+                dispensing.getPatient().getId() == null) {
+            throw new RuntimeException("Patient ID is required.");
+        }
+
+        Patient patient = patientRepository.findById(
+                dispensing.getPatient().getId()
+        ).orElseThrow(() ->
+                new RuntimeException("Patient not found."));
+
         Long medicineId = dispensing.getMedicine().getId();
 
         Medicine medicine = medicineRepository.findById(medicineId)
@@ -69,6 +85,9 @@ public class MedicineDispensingService {
         );
 
         dispensing.setMedicine(medicine);
+        dispensing.setPatient(patient);
+
+        dispensing.setUnitPrice(medicine.getUnitPrice());
 
         return dispensingRepository.save(dispensing);
     }

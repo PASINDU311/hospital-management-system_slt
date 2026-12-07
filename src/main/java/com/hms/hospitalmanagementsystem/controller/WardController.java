@@ -31,4 +31,20 @@ public class WardController {
     public Ward createWard(@RequestBody Ward ward) {
         return wardService.createWard(ward);
     }
+
+    @PutMapping("/{id}/daily-rate")
+    public Ward updateDailyRate(
+            @PathVariable Long id,
+            @RequestBody java.math.BigDecimal dailyRate) {
+
+        return wardService.updateDailyRate(id, dailyRate);
+    }
+
+    @PutMapping("/{id}/nursing-daily-rate")
+    public Ward updateNursingDailyRate(
+            @PathVariable Long id,
+            @RequestBody java.math.BigDecimal nursingDailyRate) {
+
+        return wardService.updateNursingDailyRate(id, nursingDailyRate);
+    }
 }

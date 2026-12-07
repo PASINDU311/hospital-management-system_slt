@@ -37,6 +37,43 @@ function Billing() {
 
     const [paymentHistory, setPaymentHistory] = React.useState([])
 
+    const [selectedInvoicePatientId, setSelectedInvoicePatientId] = React.useState(4)
+
+    const [invoicePatients, setInvoicePatients] = React.useState([])
+
+    const [invoiceBreakdown, setInvoiceBreakdown] = React.useState(null)
+
+    const [invoicePatientDetails, setInvoicePatientDetails] = React.useState(null)
+
+    const [invoiceLoading, setInvoiceLoading] = React.useState(false)
+
+    const [invoiceError, setInvoiceError] = React.useState('')
+
+    const fetchInvoiceBreakdown = async (patientId) => {
+        try {
+            setInvoiceLoading(true)
+            setInvoiceError('')
+
+            const response = await fetch(
+                `http://localhost:8080/api/patients/${patientId}/billing/breakdown`
+            )
+
+            if (!response.ok) {
+                throw new Error('Failed to fetch invoice breakdown')
+            }
+
+            const data = await response.json()
+            setInvoiceBreakdown(data)
+
+        } catch (error) {
+            console.error('Invoice breakdown error:', error)
+            setInvoiceError(error.message)
+            setInvoiceBreakdown(null)
+        } finally {
+            setInvoiceLoading(false)
+        }
+    }
+
     const [paymentSuccess, setPaymentSuccess] = React.useState(false)
     const [bedSuccess, setBedSuccess] = React.useState(false)
     const [bedSuccessMessage, setBedSuccessMessage] = React.useState('')
@@ -112,6 +149,7 @@ function Billing() {
                     .filter((admission) => admission.status === 'ADMITTED')
                     .map((admission) => ({
                         admissionId: admission.id,
+                        patientId: admission.patient.id,
                         bedId: admission.bed.id,
                     bed: `${admission.bed.ward.name} - ${admission.bed.bedNumber}`,
                     name: admission.patient.name,
@@ -125,10 +163,31 @@ function Billing() {
                 }))
 
                 setCensusPatients(admissionPatients)
+                setInvoicePatients(admissionPatients)
 
             } catch (error) {
                 console.error('Error fetching admissions:', error)
             }
+    }
+
+    const fetchInvoicePatientDetails = async (patientId) => {
+        try {
+            const response = await fetch(
+                `http://localhost:8080/api/patients/${patientId}`
+            )
+
+            if (!response.ok) {
+                throw new Error('Failed to fetch patient details')
+            }
+
+            const data = await response.json()
+            setInvoicePatientDetails(data)
+            return data
+
+        } catch (error) {
+            console.error('Patient details error:', error)
+            return null
+        }
     }
 
     const fetchBeds = async () => {
@@ -158,6 +217,12 @@ function Billing() {
 
                 const data = await response.json()
                 setRegisteredPatients(data)
+                
+                setInvoicePatients(data.map((patient) => ({
+                    patientId: patient.id,
+                    name: patient.name,
+                    mrn: patient.medicalRecordNumber
+                })))
 
             } catch (error) {
                 console.error('Error fetching patients:', error)
@@ -200,7 +265,16 @@ function Billing() {
         fetchPatients()
         fetchDoctors()
         fetchAdmissions()
+        fetchInvoiceBreakdown(selectedInvoicePatientId)
+        fetchInvoicePatientDetails(selectedInvoicePatientId)
     }, [])
+
+    React.useEffect(() => {
+        if (selectedInvoicePatientId) {
+            fetchInvoiceBreakdown(selectedInvoicePatientId)
+            fetchInvoicePatientDetails(selectedInvoicePatientId)
+        }
+    }, [selectedInvoicePatientId])
 
         const filteredWards = wards
             .filter((ward) =>
@@ -1364,15 +1438,30 @@ function Billing() {
                         <h2>Itemized Patient Invoice</h2>
                         <p>Detailed breakdown of inpatient treatment charges and payments.</p>
                     </div>
-                    <span className="billing-live-status">Invoice Preview</span>
+                    <div>
+                        <span className="billing-live-status">Invoice Preview</span>
+
+                        <select
+                            value={selectedInvoicePatientId}
+                            onChange={(e) => setSelectedInvoicePatientId(Number(e.target.value))}
+                        >
+                            {invoicePatients.map((patient) => (
+                                <option key={patient.patientId} value={patient.patientId}>
+                                    {patient.name} - {patient.mrn}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
                     </div>
 
                     <div className="billing-invoice">
                     <div className="billing-invoice-patient">
                         <div>
                         <span className="billing-invoice-label">PATIENT NAME</span>
-                        <h3>Eleanor Vance</h3>
-                        <p>MRN: PT-84201 · Bed 302B</p>
+                        <h3>{invoicePatientDetails?.name || 'Loading...'}</h3>
+                        <p>
+                            MRN: {invoicePatientDetails?.medicalRecordNumber || 'N/A'}
+                        </p>
                         </div>
                         <div>
                         <span className="billing-invoice-label">ATTENDING DOCTOR</span>
@@ -1382,27 +1471,51 @@ function Billing() {
                     </div>
 
                     <div className="billing-invoice-items">
-                        {[
-                        { name: 'Room & Nursing Care', description: '4 Days Ward 3B Semi-Private', amount: 5000 },
-                        { name: 'Pharmacy & Infusions', description: 'Medicines, IV fluids and prescriptions', amount: 3420 },
-                        { name: 'Laboratory & Diagnostics', description: 'CBC, BMP, Chest X-Ray', amount: 2650 },
-                        { name: 'Specialist Consultations', description: 'Dr. Sarah Jenkins (4 Rounds)', amount: 1800 },
-                        { name: 'Consumables & Sterile Trays', description: 'IV line kits, wound dressings', amount: 950 },
-                        ].map((item) => (
-                        <div className="billing-invoice-item" key={item.name}>
-                            <div>
-                            <h4>{item.name}</h4>
-                            <p>{item.description}</p>
-                            </div>
-                            <strong>Rs. {item.amount.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</strong>
-                        </div>
-                        ))}
+                        {invoiceLoading ? (
+                            <p>Loading invoice breakdown...</p>
+                        ) : invoiceError ? (
+                            <p className="billing-error-text">{invoiceError}</p>
+                        ) : invoiceBreakdown ? (
+                            [
+                                {
+                                    name: 'Room Charges',
+                                    amount: invoiceBreakdown.roomCharges
+                                },
+                                {
+                                    name: 'Nursing Charges',
+                                    amount: invoiceBreakdown.nursingCharges
+                                },
+                                {
+                                    name: 'Pharmacy & Infusions',
+                                    amount: invoiceBreakdown.pharmacyCharges
+                                }
+                            ].map((item) => (
+                                <div className="billing-invoice-item" key={item.name}>
+                                    <div>
+                                        <h4>{item.name}</h4>
+                                    </div>
+                                    <strong>
+                                        Rs. {Number(item.amount).toLocaleString('en-LK', {
+                                            minimumFractionDigits: 2,
+                                            maximumFractionDigits: 2
+                                        })}
+                                    </strong>
+                                </div>
+                            ))
+                        ) : (
+                            <p>No invoice breakdown available.</p>
+                        )}
                     </div>
 
                     <div className="billing-invoice-summary">
                         <div>
                         <span>Gross Claim Total</span>
-                        <strong>Rs. 13,820.00</strong>
+                        <strong>
+                            Rs. {Number(invoiceBreakdown?.totalAmount || 0).toLocaleString('en-LK', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2
+                            })}
+                        </strong>
                         </div>
                         <div className="insurance-deduction">
                         <span>Insurance Coverage (90%)</span>
@@ -1422,9 +1535,9 @@ function Billing() {
                             <small>Payable at Discharge Desk</small>
                         </div>
                         <strong>
-                            Rs. {invoicePayment.balanceDue.toLocaleString('en-US', {
+                            Rs. {Number(invoiceBreakdown?.totalAmount || 0).toLocaleString('en-LK', {
                                 minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
+                                maximumFractionDigits: 2
                             })}
                         </strong>
                         </div>

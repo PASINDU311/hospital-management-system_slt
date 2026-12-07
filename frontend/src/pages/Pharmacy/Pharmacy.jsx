@@ -162,6 +162,8 @@ function Pharmacy() {
 
     const [toast, setToast] = useState(null);
     const [batchNumberError, setBatchNumberError] = useState('');
+    const [editingMedicineId, setEditingMedicineId] = useState(null);
+    const [newUnitPrice, setNewUnitPrice] = useState('');
 
     const showToast = (message, type = 'success') => {
         setToast({ message, type });
@@ -348,6 +350,8 @@ function Pharmacy() {
             unitCost: latestBatch
                 ? `Rs. ${Number(latestBatch.unitCost).toFixed(2)}`
                 : 'N/A',
+                unitPriceValue: Number(medicine.unitPrice || 0),
+                unitPrice: `Rs. ${Number(medicine.unitPrice || 0).toFixed(2)}`,
             lot: latestBatch?.batchNumber || 'N/A',
             expiry: latestBatch?.expiryDate || 'N/A',
         };
@@ -465,6 +469,7 @@ function Pharmacy() {
 
         try {
             await api.post('/medicine-dispensings', {
+                patient: { id: selectedPatient.id },
                 patientName: dispenseForm.patientName,
                 prescriptionId: `RX-${dispenseForm.prescriptionId}`,
                 medicine: { id: selectedMedicine.id },
@@ -648,6 +653,31 @@ function Pharmacy() {
                 error.message || 'Failed to update purchase order status.',
                 'error'
             );
+        }
+    };
+
+    const handleUpdateUnitPrice = async (medicineId) => {
+        const price = Number(newUnitPrice);
+
+        if (newUnitPrice === '' || !Number.isFinite(price) || price < 0) {
+            showToast('Please enter a valid unit price.', 'error');
+            return;
+        }
+
+        try {
+            await api.put(`/medicines/${medicineId}`, {
+                unitPrice: price
+            });
+
+            const updatedMedicines = await api.get('/medicines/active');
+            setMedicines(updatedMedicines);
+
+            setEditingMedicineId(null);
+            setNewUnitPrice('');
+
+            showToast('Medicine unit price updated successfully!');
+        } catch (error) {
+            showToast(error.message || 'Failed to update unit price.', 'error');
         }
     };
 
@@ -1907,6 +1937,7 @@ function Pharmacy() {
                                         <th>Category</th>
                                         <th>Available Stock</th>
                                         <th>Unit Cost</th>
+                                        <th>Unit Price</th>
                                         <th>Batch & Expiry</th>
                                         <th>Stock Status</th>
                                     </tr>
@@ -1925,6 +1956,55 @@ function Pharmacy() {
                                                     <small>Units available</small>
                                                 </td>
                                                 <td>{medicine.unitCost}</td>
+                                                
+                                                
+                                                <td>
+                                                    {editingMedicineId === medicine.id ? (
+                                                        <div className="unit-price-edit">
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                step="0.01"
+                                                                value={newUnitPrice}
+                                                                onChange={(event) => setNewUnitPrice(event.target.value)}
+                                                                className="unit-price-input"
+                                                            />
+                                                            <button
+                                                                type="button"
+                                                                className="unit-price-save"
+                                                                onClick={() => handleUpdateUnitPrice(medicine.id)}
+                                                            >
+                                                                Save
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="unit-price-cancel"
+                                                                onClick={() => {
+                                                                    setEditingMedicineId(null);
+                                                                    setNewUnitPrice('');
+                                                                }}
+                                                            >
+                                                                Cancel
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="unit-price-display">
+                                                            <span>{medicine.unitPrice}</span>
+                                                            <button
+                                                                type="button"
+                                                                className="unit-price-edit-btn"
+                                                                onClick={() => {
+                                                                    setEditingMedicineId(medicine.id);
+                                                                    setNewUnitPrice(String(medicine.unitPriceValue ?? 0));
+                                                                }}
+                                                            >
+                                                                Edit
+                                                            </button>
+                                                        </div>
+                                                    )}
+                                                </td>
+
+
                                                 <td>
                                                     {medicine.lot}
                                                     <small>{medicine.expiry}</small>

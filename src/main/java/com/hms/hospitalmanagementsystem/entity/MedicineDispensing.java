@@ -1,6 +1,8 @@
 package com.hms.hospitalmanagementsystem.entity;
 
 import jakarta.persistence.*;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -14,6 +16,10 @@ public class MedicineDispensing {
     @Column(nullable = false)
     private String patientName;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "patient_id")
+    private Patient patient;
+
     @Column(nullable = false)
     private String prescriptionId;
 
@@ -26,6 +32,9 @@ public class MedicineDispensing {
 
     @Column(nullable = false)
     private Integer quantity;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal unitPrice;
 
     private String instructions;
 
@@ -42,6 +51,14 @@ public class MedicineDispensing {
 
     public String getPatientName() {
         return patientName;
+    }
+
+    public Patient getPatient() {
+        return patient;
+    }
+
+    public void setPatient(Patient patient) {
+        this.patient = patient;
     }
 
     public void setPatientName(String patientName) {
@@ -78,6 +95,14 @@ public class MedicineDispensing {
 
     public void setQuantity(Integer quantity) {
         this.quantity = quantity;
+    }
+
+    public BigDecimal getUnitPrice() {
+        return unitPrice;
+    }
+
+    public void setUnitPrice(BigDecimal unitPrice) {
+        this.unitPrice = unitPrice;
     }
 
     public String getInstructions() {

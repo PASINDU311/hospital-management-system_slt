@@ -709,3 +709,72 @@
 .po-create-btn:active {
     transform: translateY(0);
 }
+
+
+/* Unit Price Edit Controls */
+.unit-price-display {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.unit-price-edit-btn,
+.unit-price-save,
+.unit-price-cancel {
+    border: none;
+    border-radius: 5px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.unit-price-edit-btn {
+    background: #e6f4f1;
+    color: #00796b;
+}
+
+.unit-price-edit-btn:hover {
+    background: #cce9e3;
+}
+
+.unit-price-edit {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.unit-price-input {
+    width: 85px;
+    padding: 6px 8px;
+    border: 1px solid #0d9488;
+    border-radius: 5px;
+    outline: none;
+    font-size: 13px;
+}
+
+.unit-price-input:focus {
+    border-color: #00796b;
+    box-shadow: 0 0 0 2px rgba(0, 121, 107, 0.12);
+}
+
+.unit-price-save {
+    background: #00796b;
+    color: white;
+}
+
+.unit-price-save:hover {
+    background: #006257;
+}
+
+.unit-price-cancel {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.unit-price-cancel:hover {
+    background: #e2e8f0;
+}

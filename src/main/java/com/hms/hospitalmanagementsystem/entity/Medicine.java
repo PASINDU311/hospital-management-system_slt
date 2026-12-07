@@ -24,6 +24,9 @@ public class Medicine {
 
     private String strength;
 
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal unitPrice = BigDecimal.ZERO;
+
     @Column(nullable = false)
     private Integer reorderLevel = 10;
 
@@ -84,6 +87,14 @@ public class Medicine {
 
     public void setStrength(String strength) {
         this.strength = strength;
+    }
+
+    public BigDecimal getUnitPrice() {
+    return unitPrice;
+    }
+
+    public void setUnitPrice(BigDecimal unitPrice) {
+        this.unitPrice = unitPrice;
     }
 
     public Integer getReorderLevel() {

@@ -3,6 +3,7 @@ package com.hms.hospitalmanagementsystem.controller;
 import com.hms.hospitalmanagementsystem.entity.Billing;
 import com.hms.hospitalmanagementsystem.service.BillingService;
 import org.springframework.web.bind.annotation.*;
+import com.hms.hospitalmanagementsystem.dto.BillingBreakdown;
 
 import java.util.List;
 
@@ -20,6 +21,13 @@ public class BillingController {
     @GetMapping
     public List<Billing> getBilling(@PathVariable Long patientId) {
         return billingService.getBillingByPatient(patientId);
+    }
+
+    @GetMapping("/breakdown")
+    public BillingBreakdown getBillingBreakdown(
+            @PathVariable Long patientId) {
+
+        return billingService.calculateBillingBreakdown(patientId);
     }
 
     @PostMapping

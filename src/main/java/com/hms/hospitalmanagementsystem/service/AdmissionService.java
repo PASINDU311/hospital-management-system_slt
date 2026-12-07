@@ -13,7 +13,8 @@ import com.hms.hospitalmanagementsystem.repository.DoctorRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -100,4 +101,59 @@ public class AdmissionService {
                 .orElseThrow(() ->
                         new RuntimeException("Admission not found"));
     }
+
+    public BigDecimal calculateRoomCharges(Long patientId) {
+
+        List<Admission> admissions =
+                admissionRepository.findByPatientId(patientId);
+
+        Admission admission = admissions.stream()
+                .filter(item -> "ADMITTED".equals(item.getStatus()))
+                .findFirst()
+                .orElseThrow(() ->
+                        new RuntimeException("Active admission not found"));
+
+        BigDecimal dailyRate = admission.getBed()
+                .getWard()
+                .getDailyRate();
+
+        if (dailyRate == null || dailyRate.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new RuntimeException("Invalid ward daily rate");
+        }
+
+        long days = java.time.temporal.ChronoUnit.DAYS.between(
+                admission.getAdmissionDate(),
+                LocalDate.now()
+        ) + 1;
+
+        return dailyRate.multiply(BigDecimal.valueOf(days));
+    }
+
+        public BigDecimal calculateNursingCharges(Long patientId) {
+
+                List<Admission> admissions =
+                        admissionRepository.findByPatientId(patientId);
+
+                Admission admission = admissions.stream()
+                        .filter(item -> "ADMITTED".equals(item.getStatus()))
+                        .findFirst()
+                        .orElseThrow(() ->
+                                new RuntimeException("Active admission not found"));
+
+                BigDecimal nursingDailyRate = admission.getBed()
+                        .getWard()
+                        .getNursingDailyRate();
+
+                if (nursingDailyRate == null ||
+                        nursingDailyRate.compareTo(BigDecimal.ZERO) < 0) {
+                        throw new RuntimeException("Invalid nursing daily rate");
+                }
+
+                long days = java.time.temporal.ChronoUnit.DAYS.between(
+                        admission.getAdmissionDate(),
+                        LocalDate.now()
+                ) + 1;
+
+                return nursingDailyRate.multiply(BigDecimal.valueOf(days));
+        }
 }
