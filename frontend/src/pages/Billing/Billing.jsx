@@ -534,6 +534,8 @@ function Billing() {
                     admitted: admissionDate,
                     doctor,
                     insurance: insurance || 'Not Provided',
+                    insuranceCoverage: savedAdmission.insuranceCoverage ?? Number(admissionForm.insuranceCoverage || 0),
+                    deposit: savedAdmission.deposit ?? Number(admissionForm.deposit || 0),
                     charges: 'Rs. 0.00',
                     status: 'In Treatment',
                     statusType: 'neutral',
@@ -548,6 +550,15 @@ function Billing() {
                     newPatient,
                     ...previous
                 ])
+
+                setInvoicePatients((previous) => [
+                    newPatient,
+                    ...previous
+                ])
+
+                setSelectedInvoiceAdmissionId(
+                    String(savedAdmission.id)
+                )
 
                 setIsAdmissionModalOpen(false)
                 setActiveView('census')

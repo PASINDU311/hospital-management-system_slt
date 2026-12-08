@@ -52,6 +52,7 @@ function Pharmacy() {
     })
 
     const [patients, setPatients] = useState([]);
+    const [admissions, setAdmissions] = useState([]);
     const filteredPatients = patients.filter((patient) =>
         patient.name?.toLowerCase().includes(
             dispenseForm.patientName.toLowerCase()
@@ -280,6 +281,21 @@ function Pharmacy() {
     }, []);
 
     useEffect(() => {
+        const loadAdmissions = async () => {
+            try {
+                const data = await api.get('/admissions');
+                setAdmissions(data);
+                console.log('Admissions:', data);
+            } catch (error) {
+                console.error('Failed to load admissions:', error);
+                showToast('Failed to load admissions.', 'error');
+            }
+        };
+
+        loadAdmissions();
+    }, []);
+
+    useEffect(() => {
         const loadPrescriptionQueue = async () => {
             try {
                 const data = await api.get('/patients/1/prescriptions/all');
@@ -452,12 +468,19 @@ function Pharmacy() {
             (patient) => patient.name === dispenseForm.patientName
         );
 
+        const selectedAdmission = admissions.find(
+            (admission) =>
+                admission.patient?.id === selectedPatient?.id &&
+                admission.status === 'ADMITTED'
+        );
+
         const selectedMedicine = medicines.find(
             (medicine) => medicine.name === dispenseForm.medicine
         );
 
         if (
             !selectedPatient ||
+            !selectedAdmission ||
             !selectedMedicine ||
             !dispenseForm.prescriptionId ||
             !dispenseForm.quantity ||
@@ -470,6 +493,7 @@ function Pharmacy() {
         try {
             await api.post('/medicine-dispensings', {
                 patient: { id: selectedPatient.id },
+                admission: { id: selectedAdmission.id },
                 patientName: dispenseForm.patientName,
                 prescriptionId: `RX-${dispenseForm.prescriptionId}`,
                 medicine: { id: selectedMedicine.id },
