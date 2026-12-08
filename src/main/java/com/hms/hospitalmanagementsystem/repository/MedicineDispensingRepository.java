@@ -10,5 +10,7 @@ public interface MedicineDispensingRepository
         extends JpaRepository<MedicineDispensing, Long> {
 
     List<MedicineDispensing> findByPatientId(Long patientId);
+
+    List<MedicineDispensing> findByAdmissionId(Long admissionId);
 }
 

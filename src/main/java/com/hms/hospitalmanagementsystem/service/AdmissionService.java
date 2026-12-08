@@ -59,6 +59,17 @@ public class AdmissionService {
             throw new RuntimeException("Bed is not available");
         }
 
+        if (admission.getInsuranceCoverage() == null ||
+                        admission.getInsuranceCoverage() < 0 ||
+                        admission.getInsuranceCoverage() > 100) {
+                throw new RuntimeException("Insurance coverage must be between 0 and 100");
+        }
+
+        if (admission.getDeposit() == null ||
+                        admission.getDeposit().compareTo(BigDecimal.ZERO) < 0) {
+                throw new RuntimeException("Deposit cannot be null or negative");
+        }
+
         bed.setStatus("OCCUPIED");
 
         admission.setPatient(patient);
@@ -102,43 +113,33 @@ public class AdmissionService {
                         new RuntimeException("Admission not found"));
     }
 
-    public BigDecimal calculateRoomCharges(Long patientId) {
+        public BigDecimal calculateRoomCharges(Long admissionId) {
 
-        List<Admission> admissions =
-                admissionRepository.findByPatientId(patientId);
-
-        Admission admission = admissions.stream()
-                .filter(item -> "ADMITTED".equals(item.getStatus()))
-                .findFirst()
-                .orElseThrow(() ->
-                        new RuntimeException("Active admission not found"));
-
-        BigDecimal dailyRate = admission.getBed()
-                .getWard()
-                .getDailyRate();
-
-        if (dailyRate == null || dailyRate.compareTo(BigDecimal.ZERO) <= 0) {
-                throw new RuntimeException("Invalid ward daily rate");
-        }
-
-        long days = java.time.temporal.ChronoUnit.DAYS.between(
-                admission.getAdmissionDate(),
-                LocalDate.now()
-        ) + 1;
-
-        return dailyRate.multiply(BigDecimal.valueOf(days));
-    }
-
-        public BigDecimal calculateNursingCharges(Long patientId) {
-
-                List<Admission> admissions =
-                        admissionRepository.findByPatientId(patientId);
-
-                Admission admission = admissions.stream()
-                        .filter(item -> "ADMITTED".equals(item.getStatus()))
-                        .findFirst()
+                Admission admission = admissionRepository.findById(admissionId)
                         .orElseThrow(() ->
-                                new RuntimeException("Active admission not found"));
+                                new RuntimeException("Admission not found"));
+
+                BigDecimal dailyRate = admission.getBed()
+                        .getWard()
+                        .getDailyRate();
+
+                if (dailyRate == null || dailyRate.compareTo(BigDecimal.ZERO) <= 0) {
+                        throw new RuntimeException("Invalid ward daily rate");
+                }
+
+                long days = java.time.temporal.ChronoUnit.DAYS.between(
+                        admission.getAdmissionDate(),
+                        LocalDate.now()
+                ) + 1;
+
+                return dailyRate.multiply(BigDecimal.valueOf(days));
+                }
+
+                public BigDecimal calculateNursingCharges(Long admissionId) {
+
+                Admission admission = admissionRepository.findById(admissionId)
+                        .orElseThrow(() ->
+                                new RuntimeException("Admission not found"));
 
                 BigDecimal nursingDailyRate = admission.getBed()
                         .getWard()
@@ -156,4 +157,6 @@ public class AdmissionService {
 
                 return nursingDailyRate.multiply(BigDecimal.valueOf(days));
         }
+
+        
 }

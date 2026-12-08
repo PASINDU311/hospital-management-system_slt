@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.hms.hospitalmanagementsystem.entity.Patient;
 import com.hms.hospitalmanagementsystem.repository.PatientRepository;
+import com.hms.hospitalmanagementsystem.entity.Admission;
+import com.hms.hospitalmanagementsystem.repository.AdmissionRepository;
 
 import java.util.List;
 
@@ -18,17 +20,20 @@ public class MedicineDispensingService {
     private final MedicineRepository medicineRepository;
     private final PatientRepository patientRepository;
     private final MedicineBatchService batchService;
+    private final AdmissionRepository admissionRepository;
 
     public MedicineDispensingService(
             MedicineDispensingRepository dispensingRepository,
             MedicineRepository medicineRepository,
             MedicineBatchService batchService,
+            AdmissionRepository admissionRepository,
             PatientRepository patientRepository) {
 
         this.dispensingRepository = dispensingRepository;
         this.medicineRepository = medicineRepository;
         this.batchService = batchService;
         this.patientRepository = patientRepository;
+        this.admissionRepository = admissionRepository;
     }
 
     @Transactional
@@ -69,6 +74,24 @@ public class MedicineDispensingService {
         ).orElseThrow(() ->
                 new RuntimeException("Patient not found."));
 
+        if (dispensing.getAdmission() == null ||
+                dispensing.getAdmission().getId() == null) {
+            throw new RuntimeException("Admission ID is required.");
+        }
+
+        Admission admission = admissionRepository.findById(
+                dispensing.getAdmission().getId()
+        ).orElseThrow(() ->
+                new RuntimeException("Admission not found."));
+
+        if (!"ADMITTED".equals(admission.getStatus())) {
+            throw new RuntimeException("Patient is not currently admitted.");
+        }
+
+        if (!admission.getPatient().getId().equals(patient.getId())) {
+            throw new RuntimeException("Admission does not belong to this patient.");
+        }
+
         Long medicineId = dispensing.getMedicine().getId();
 
         Medicine medicine = medicineRepository.findById(medicineId)
@@ -86,6 +109,7 @@ public class MedicineDispensingService {
 
         dispensing.setMedicine(medicine);
         dispensing.setPatient(patient);
+        dispensing.setAdmission(admission);
 
         dispensing.setUnitPrice(medicine.getUnitPrice());
 

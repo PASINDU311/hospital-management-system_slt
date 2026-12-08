@@ -1583,3 +1583,9 @@
     color: #64748b;
     font-size: 13px;
 }
+
+.billing-action-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}

@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import com.hms.hospitalmanagementsystem.entity.Admission;
+
 
 @Entity
 @Table(name = "medicine_dispensings")
@@ -19,6 +21,10 @@ public class MedicineDispensing {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "patient_id")
     private Patient patient;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "admission_id")
+    private Admission admission;
 
     @Column(nullable = false)
     private String prescriptionId;
@@ -59,6 +65,14 @@ public class MedicineDispensing {
 
     public void setPatient(Patient patient) {
         this.patient = patient;
+    }
+
+    public Admission getAdmission() {
+        return admission;
+    }
+
+    public void setAdmission(Admission admission) {
+        this.admission = admission;
     }
 
     public void setPatientName(String patientName) {
@@ -116,4 +130,6 @@ public class MedicineDispensing {
     public LocalDateTime getDispensedAt() {
         return dispensedAt;
     }
+
+
 }

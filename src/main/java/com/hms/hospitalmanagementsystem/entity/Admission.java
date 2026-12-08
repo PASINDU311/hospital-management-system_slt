@@ -2,7 +2,10 @@
 package com.hms.hospitalmanagementsystem.entity;
 
 import jakarta.persistence.*;
+
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "admissions")
@@ -29,6 +32,27 @@ public class Admission {
 
     @Column(length = 100)
     private String insurance;
+
+    private Integer insuranceCoverage;
+
+    @Column(precision = 10, scale = 2)
+    private BigDecimal deposit;
+
+    public Integer getInsuranceCoverage() {
+        return insuranceCoverage;
+    }
+
+    public BigDecimal getDeposit() {
+        return deposit;
+    }
+
+    public void setDeposit(BigDecimal deposit) {
+        this.deposit = deposit;
+    }
+
+    public void setInsuranceCoverage(Integer insuranceCoverage) {
+        this.insuranceCoverage = insuranceCoverage;
+    }
 
     @Column(nullable = false, length = 20)
     private String status = "ADMITTED";

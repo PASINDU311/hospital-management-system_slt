@@ -19,7 +19,9 @@ function Billing() {
         bed: '',
         doctor: '',
         admissionDate: '',
-        insurance: ''
+        insurance: '',
+        insuranceCoverage: '',
+        deposit: ''
     })
 
     const [isPaymentModalOpen, setIsPaymentModalOpen] = React.useState(false)
@@ -32,12 +34,12 @@ function Billing() {
 
     const [invoicePayment, setInvoicePayment] = React.useState({
         paidAmount: 0,
-        balanceDue: 882,
+        balanceDue: 0,
     })
 
     const [paymentHistory, setPaymentHistory] = React.useState([])
 
-    const [selectedInvoicePatientId, setSelectedInvoicePatientId] = React.useState(4)
+    const [selectedInvoiceAdmissionId, setSelectedInvoiceAdmissionId] = React.useState('')
 
     const [invoicePatients, setInvoicePatients] = React.useState([])
 
@@ -49,13 +51,13 @@ function Billing() {
 
     const [invoiceError, setInvoiceError] = React.useState('')
 
-    const fetchInvoiceBreakdown = async (patientId) => {
+    const fetchInvoiceBreakdown = async (admissionId) => {
         try {
             setInvoiceLoading(true)
             setInvoiceError('')
 
             const response = await fetch(
-                `http://localhost:8080/api/patients/${patientId}/billing/breakdown`
+                `http://localhost:8080/api/admissions/${admissionId}/billing/breakdown`
             )
 
             if (!response.ok) {
@@ -64,6 +66,54 @@ function Billing() {
 
             const data = await response.json()
             setInvoiceBreakdown(data)
+
+            const paymentsResponse = await fetch(
+                `http://localhost:8080/api/admissions/${admissionId}/payments`
+            )
+
+            if (!paymentsResponse.ok) {
+                throw new Error('Failed to fetch payment history')
+            }
+
+            const payments = await paymentsResponse.json()
+
+            setPaymentHistory(
+                payments.map(payment => ({
+                    id: payment.id,
+                    amount: Number(payment.amount),
+                    method: payment.method,
+                    reference: payment.reference || 'N/A',
+                    date: new Date(payment.paymentDate).toLocaleDateString('en-GB'),
+                }))
+            )
+
+            const totalPaid = payments.reduce(
+                (total, payment) => total + Number(payment.amount),
+                0
+            )
+
+            const netBalance =
+                (
+                    Number(data.totalAmount || 0) *
+                    (1 - Number(
+                        invoicePatients.find(
+                            item => String(item.admissionId) === String(admissionId)
+                        )?.insuranceCoverage || 0
+                    ) / 100)
+                ) -
+                Number(
+                    invoicePatients.find(
+                        item => String(item.admissionId) === String(admissionId)
+                    )?.deposit || 0
+                )
+
+            setInvoicePayment({
+                paidAmount: totalPaid,
+                balanceDue: Math.max(
+                    0,
+                    Math.round((netBalance - totalPaid) * 100) / 100
+                ),
+            })
 
         } catch (error) {
             console.error('Invoice breakdown error:', error)
@@ -75,6 +125,7 @@ function Billing() {
     }
 
     const [paymentSuccess, setPaymentSuccess] = React.useState(false)
+    const [isPaymentSubmitting, setIsPaymentSubmitting] = React.useState(false)
     const [bedSuccess, setBedSuccess] = React.useState(false)
     const [bedSuccessMessage, setBedSuccessMessage] = React.useState('')
     const [paymentError, setPaymentError] = React.useState('')
@@ -157,6 +208,8 @@ function Billing() {
                     admitted: admission.admissionDate,
                     doctor: `${admission.doctor.firstName} ${admission.doctor.lastName}`,
                     insurance: admission.insurance || 'Not Provided',
+                    insuranceCoverage: admission.insuranceCoverage ?? 0,
+                    deposit: admission.deposit ?? 0,
                     charges: 'Rs. 0.00',
                     status: 'In Treatment',
                     statusType: 'neutral'
@@ -164,6 +217,11 @@ function Billing() {
 
                 setCensusPatients(admissionPatients)
                 setInvoicePatients(admissionPatients)
+                setSelectedInvoiceAdmissionId((previous) =>
+                    admissionPatients.some((item) => String(item.admissionId) === String(previous))
+                        ? previous
+                        : String(admissionPatients[0]?.admissionId || '')
+                )
 
             } catch (error) {
                 console.error('Error fetching admissions:', error)
@@ -217,12 +275,8 @@ function Billing() {
 
                 const data = await response.json()
                 setRegisteredPatients(data)
+
                 
-                setInvoicePatients(data.map((patient) => ({
-                    patientId: patient.id,
-                    name: patient.name,
-                    mrn: patient.medicalRecordNumber
-                })))
 
             } catch (error) {
                 console.error('Error fetching patients:', error)
@@ -265,16 +319,24 @@ function Billing() {
         fetchPatients()
         fetchDoctors()
         fetchAdmissions()
-        fetchInvoiceBreakdown(selectedInvoicePatientId)
-        fetchInvoicePatientDetails(selectedInvoicePatientId)
+
     }, [])
 
     React.useEffect(() => {
-        if (selectedInvoicePatientId) {
-            fetchInvoiceBreakdown(selectedInvoicePatientId)
-            fetchInvoicePatientDetails(selectedInvoicePatientId)
+        if (selectedInvoiceAdmissionId) {
+            const selectedAdmission = invoicePatients.find(
+                (admission) =>
+                    String(admission.admissionId) ===
+                    String(selectedInvoiceAdmissionId)
+            )
+
+            fetchInvoiceBreakdown(selectedInvoiceAdmissionId)
+
+            if (selectedAdmission?.patientId) {
+                fetchInvoicePatientDetails(selectedAdmission.patientId)
+            }
         }
-    }, [selectedInvoicePatientId])
+    }, [selectedInvoiceAdmissionId, invoicePatients])
 
         const filteredWards = wards
             .filter((ward) =>
@@ -373,6 +435,7 @@ function Billing() {
 
         const handleAdmissionSubmit = async (e) => {
             e.preventDefault()
+            setPaymentError('')
 
             const {
                 patientName,
@@ -435,17 +498,13 @@ function Billing() {
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({
-                        patient: {
-                            id: patientId
-                        },
-                        bed: {
-                            id: selectedBed.id
-                        },
-                        doctor: {
-                            id: doctorId
-                        },
+                        patient: { id: patientId },
+                        bed: { id: selectedBed.id },
+                        doctor: { id: doctorId },
                         admissionDate,
                         insurance,
+                        insuranceCoverage: Number(admissionForm.insuranceCoverage),
+                        deposit: Number(admissionForm.deposit || 0),
                         status: 'ADMITTED'
                     })
                 })
@@ -502,7 +561,9 @@ function Billing() {
                     doctor: '',
                     doctorId: '',
                     admissionDate: '',
-                    insurance: ''
+                    insurance: '',
+                    insuranceCoverage: '',
+                    deposit: ''
                 })
 
                 setAdmissionSuccessMessage(
@@ -529,11 +590,19 @@ function Billing() {
             setIsDischargeModalOpen(true)
         }
 
-        const handlePaymentSubmit = (e) => {
+        
+        const handlePaymentSubmit = async (e) => {
             e.preventDefault()
 
             const amount = Number(paymentForm.amount)
             const balanceDue = invoicePayment.balanceDue
+
+            console.log('Payment Debug:', { amount, balanceDue })
+
+            if (!selectedInvoiceAdmissionId) {
+                setPaymentError('Please select an admission.')
+                return
+            }
 
             if (!amount || amount <= 0) {
                 setPaymentError('Please enter a valid payment amount.')
@@ -545,33 +614,67 @@ function Billing() {
                 return
             }
 
-            setInvoicePayment(previous => ({
-                paidAmount: previous.paidAmount + amount,
-                balanceDue: previous.balanceDue - amount,
-            }))
+            try {
+                setIsPaymentSubmitting(true)
 
-            setPaymentHistory(previous => [
-                ...previous,
-                {
-                    id: Date.now(),
-                    amount: amount,
-                    method: paymentForm.method,
-                    reference: paymentForm.reference || 'N/A',
-                    date: new Date().toLocaleDateString('en-GB'),
-                },
-            ])
+                const response = await fetch(
+                    `http://localhost:8080/api/admissions/${selectedInvoiceAdmissionId}/payments`,
+                    {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            amount: amount,
+                            method: paymentForm.method,
+                            reference: paymentForm.reference
+                        })
+                    }
+                )
 
-            setPaymentError('')
-            setPaymentSuccess(true)
-            setPaymentForm({
-                amount: '',
-                method: 'Cash',
-                reference: '',
-            })
-            setIsPaymentModalOpen(false)
+                if (!response.ok) {
+                    throw new Error('Failed to save payment.')
+                }
 
-            setTimeout(() => setPaymentSuccess(false), 3000)
+                const savedPayment = await response.json()
+
+                setInvoicePayment(previous => ({
+                    paidAmount: previous.paidAmount + amount,
+                    balanceDue: previous.balanceDue - amount,
+                }))
+
+                setPaymentHistory(previous => [
+                    ...previous,
+                    {
+                        id: savedPayment.id,
+                        amount: savedPayment.amount,
+                        method: savedPayment.method,
+                        reference: savedPayment.reference || 'N/A',
+                        date: new Date(savedPayment.paymentDate).toLocaleDateString('en-GB'),
+                    },
+                ])
+
+                setPaymentError('')
+                setPaymentSuccess(true)
+
+                setPaymentForm({
+                    amount: '',
+                    method: 'Cash',
+                    reference: '',
+                })
+
+                setIsPaymentModalOpen(false)
+
+                setTimeout(() => setPaymentSuccess(false), 3000)
+
+            } catch (error) {
+                console.error('Payment error:', error)
+                setPaymentError(error.message || 'Something went wrong while saving payment.')
+            } finally {
+                setIsPaymentSubmitting(false)
+            }
         }
+
 
         const confirmDischarge = async () => {
             if (!selectedDischargePatient) return
@@ -606,6 +709,11 @@ function Billing() {
                 alert(error.message)
             }
         }
+
+    const selectedInvoiceAdmission = invoicePatients.find(
+        (admission) =>
+            String(admission.admissionId) === String(selectedInvoiceAdmissionId)
+    )
   const summaryCards = [
     {
       title: 'TOTAL INPATIENT CENSUS',
@@ -727,8 +835,12 @@ function Billing() {
                                 Cancel
                             </button>
 
-                            <button type="submit" className="primary">
-                                Confirm Payment
+                            <button
+                                type="submit"
+                                className="primary"
+                                disabled={isPaymentSubmitting}
+                            >
+                                {isPaymentSubmitting ? 'Processing...' : 'Confirm Payment'}
                             </button>
                         </div>
                     </form>
@@ -1153,6 +1265,37 @@ function Billing() {
                 />
                 </label>
 
+                <label>
+                    Insurance Coverage (%)
+                    <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="1"
+                        placeholder="Enter coverage percentage"
+                        value={admissionForm.insuranceCoverage}
+                        onChange={(e) => setAdmissionForm({
+                            ...admissionForm,
+                            insuranceCoverage: e.target.value
+                        })}
+                    />
+                </label>
+
+                <label>
+                    Pre-Admission Deposit (Rs.)
+                    <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="Enter deposit amount"
+                        value={admissionForm.deposit}
+                        onChange={(e) => setAdmissionForm({
+                            ...admissionForm,
+                            deposit: e.target.value
+                        })}
+                    />
+                </label>
+
                 <div className="billing-modal-actions">
                 <button type="button" onClick={() => setIsAdmissionModalOpen(false)}>
                     Cancel
@@ -1442,12 +1585,12 @@ function Billing() {
                         <span className="billing-live-status">Invoice Preview</span>
 
                         <select
-                            value={selectedInvoicePatientId}
-                            onChange={(e) => setSelectedInvoicePatientId(Number(e.target.value))}
+                            value={selectedInvoiceAdmissionId}
+                            onChange={(e) => setSelectedInvoiceAdmissionId(e.target.value)}
                         >
                             {invoicePatients.map((patient) => (
-                                <option key={patient.patientId} value={patient.patientId}>
-                                    {patient.name} - {patient.mrn}
+                                <option key={patient.admissionId} value={String(patient.admissionId)}>
+                                    {patient.name} - {patient.mrn} (Admission #{patient.admissionId})
                                 </option>
                             ))}
                         </select>
@@ -1464,9 +1607,11 @@ function Billing() {
                         </p>
                         </div>
                         <div>
-                        <span className="billing-invoice-label">ATTENDING DOCTOR</span>
-                        <h3>Dr. S. Jenkins</h3>
-                        <p>Admission: 20 Oct 2026</p>
+                            <span className="billing-invoice-label">ATTENDING DOCTOR</span>
+                            <h3>{selectedInvoiceAdmission?.doctor || 'Not Available'}</h3>
+                            <p>
+                                Admission: {selectedInvoiceAdmission?.admitted || 'N/A'}
+                            </p>
                         </div>
                     </div>
 
@@ -1518,24 +1663,59 @@ function Billing() {
                         </strong>
                         </div>
                         <div className="insurance-deduction">
-                        <span>Insurance Coverage (90%)</span>
-                        <strong>- Rs. 12,438.00</strong>
+                        <span>
+                            Insurance Coverage ({selectedInvoiceAdmission?.insuranceCoverage ?? 0}%)
+                        </span>
+                        <strong>
+                            - Rs. {(
+                                Number(invoiceBreakdown?.totalAmount || 0) *
+                                Number(selectedInvoiceAdmission?.insuranceCoverage || 0) / 100
+                            ).toLocaleString('en-LK', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2
+                            })}
+                        </strong>
                         </div>
                         <div>
                         <span>Deductible & Co-Pay Share</span>
-                        <strong>Rs. 1,382.00</strong>
+                        <strong>
+                            Rs. {(
+                                Number(invoiceBreakdown?.totalAmount || 0) *
+                                (100 - Number(selectedInvoiceAdmission?.insuranceCoverage || 0)) / 100
+                            ).toLocaleString('en-LK', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2
+                            })}
+                        </strong>
                         </div>
                         <div>
                         <span>Patient Pre-Admission Deposit</span>
-                        <strong>- Rs. 500.00</strong>
+                        <strong>
+                            - Rs. {Number(selectedInvoiceAdmission?.deposit || 0).toLocaleString('en-LK', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2
+                            })}
+                        </strong>
                         </div>
                         <div className="billing-invoice-balance">
                         <div>
                             <span>NET BALANCE DUE</span>
-                            <small>Payable at Discharge Desk</small>
+                            <small>
+                                {invoicePayment.balanceDue <= 0
+                                    ? 'Fully Paid'
+                                    : 'Payable at Discharge Desk'}
+                            </small>
                         </div>
                         <strong>
-                            Rs. {Number(invoiceBreakdown?.totalAmount || 0).toLocaleString('en-LK', {
+                            Rs. {Math.max(
+                                0,
+                                (
+                                    Number(invoiceBreakdown?.totalAmount || 0) *
+                                    (1 - Number(selectedInvoiceAdmission?.insuranceCoverage || 0) / 100)
+                                ) -
+                                Number(selectedInvoiceAdmission?.deposit || 0) -
+                                invoicePayment.paidAmount
+                            ).toLocaleString('en-LK', {
                                 minimumFractionDigits: 2,
                                 maximumFractionDigits: 2
                             })}
@@ -1545,6 +1725,7 @@ function Billing() {
                         <button
                             type="button"
                             className="billing-action-btn primary"
+                            disabled={invoicePayment.balanceDue <= 0}
                             onClick={() => setIsPaymentModalOpen(true)}
                         >
                             <span className="material-symbols-outlined">payments</span>

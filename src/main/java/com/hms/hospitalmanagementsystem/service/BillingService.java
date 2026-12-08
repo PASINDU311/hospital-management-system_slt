@@ -1,5 +1,6 @@
 package com.hms.hospitalmanagementsystem.service;
 
+import com.hms.hospitalmanagementsystem.entity.Admission;
 import com.hms.hospitalmanagementsystem.entity.Billing;
 import com.hms.hospitalmanagementsystem.entity.MedicineDispensing;
 import com.hms.hospitalmanagementsystem.entity.Patient;
@@ -43,6 +44,13 @@ public class BillingService {
         return billingRepository.findByPatientIdOrderByInvoiceDateDesc(patientId);
     }
 
+    public Long getPatientIdByAdmission(Long admissionId) {
+
+        Admission admission = admissionService.getAdmissionById(admissionId);
+
+        return admission.getPatient().getId();
+    }
+
     public BigDecimal calculateMedicineCharges(Long patientId) {
 
         List<MedicineDispensing> dispensings =
@@ -66,16 +74,43 @@ public class BillingService {
         return medicineTotal;
     }
 
-    public BillingBreakdown calculateBillingBreakdown(Long patientId) {
+    public BigDecimal calculateMedicineChargesByAdmission(Long admissionId) {
+
+        List<MedicineDispensing> dispensings =
+                medicineDispensingRepository.findByAdmissionId(admissionId);
+
+        BigDecimal medicineTotal = BigDecimal.ZERO;
+
+        for (MedicineDispensing dispensing : dispensings) {
+
+            BigDecimal unitPrice = dispensing.getUnitPrice();
+
+            BigDecimal quantity = BigDecimal.valueOf(
+                    dispensing.getQuantity()
+            );
+
+            medicineTotal = medicineTotal.add(
+                    unitPrice.multiply(quantity)
+            );
+        }
+
+        return medicineTotal;
+    }
+
+    public BillingBreakdown calculateBillingBreakdown(Long admissionId) {
+
+        Admission admission = admissionService.getAdmissionById(admissionId);
+
+        Long patientId = admission.getPatient().getId();
 
         BigDecimal roomCharges =
-                admissionService.calculateRoomCharges(patientId);
+                admissionService.calculateRoomCharges(admissionId);
 
         BigDecimal nursingCharges =
-                admissionService.calculateNursingCharges(patientId);
+                admissionService.calculateNursingCharges(admissionId);
 
         BigDecimal pharmacyCharges =
-                calculateMedicineCharges(patientId);
+            calculateMedicineChargesByAdmission(admissionId);
 
         BigDecimal totalAmount = roomCharges
                 .add(nursingCharges)
@@ -89,18 +124,20 @@ public class BillingService {
         );
     }
 
-    public Billing createBilling(Long patientId, Billing billing) {
-        Patient patient = patientRepository.findById(patientId)
-                .orElseThrow(() -> new RuntimeException(
-                        "Patient not found with ID: " + patientId));
+    public Billing createBilling(Long admissionId, Billing billing) {
 
-        BigDecimal medicineCharges = calculateMedicineCharges(patientId);
+        Admission admission = admissionService.getAdmissionById(admissionId);
+
+        Patient patient = admission.getPatient();
+
+        BigDecimal medicineCharges =
+                calculateMedicineChargesByAdmission(admissionId);
 
         BigDecimal roomCharges =
-                admissionService.calculateRoomCharges(patientId);
+                admissionService.calculateRoomCharges(admissionId);
 
         BigDecimal nursingCharges =
-                admissionService.calculateNursingCharges(patientId);
+                admissionService.calculateNursingCharges(admissionId);
 
         BigDecimal total = medicineCharges
                 .add(roomCharges)
