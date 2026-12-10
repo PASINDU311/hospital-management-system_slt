@@ -10,6 +10,8 @@ import com.hms.hospitalmanagementsystem.repository.AdmissionRepository;
 import com.hms.hospitalmanagementsystem.repository.PatientRepository;
 import com.hms.hospitalmanagementsystem.repository.BedRepository;
 import com.hms.hospitalmanagementsystem.repository.DoctorRepository;
+import com.hms.hospitalmanagementsystem.repository.PaymentRepository;
+import com.hms.hospitalmanagementsystem.repository.MedicineDispensingRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,18 +26,24 @@ public class AdmissionService {
     private final PatientRepository patientRepository;
     private final BedRepository bedRepository;
     private final DoctorRepository doctorRepository;
+    private final PaymentRepository paymentRepository;
+    private final MedicineDispensingRepository medicineDispensingRepository;
 
     public AdmissionService(
-            AdmissionRepository admissionRepository,
-            PatientRepository patientRepository,
-            BedRepository bedRepository,
-            DoctorRepository doctorRepository) {
+                AdmissionRepository admissionRepository,
+                PatientRepository patientRepository,
+                BedRepository bedRepository,
+                DoctorRepository doctorRepository,
+                MedicineDispensingRepository medicineDispensingRepository,
+                PaymentRepository paymentRepository) {
 
         this.admissionRepository = admissionRepository;
         this.patientRepository = patientRepository;
         this.bedRepository = bedRepository;
         this.doctorRepository = doctorRepository;
-    }
+        this.paymentRepository = paymentRepository;
+        this.medicineDispensingRepository = medicineDispensingRepository;
+    } 
 
     @Transactional
     public Admission createAdmission(Admission admission) {
@@ -82,26 +90,78 @@ public class AdmissionService {
         return admissionRepository.save(admission);
     }
 
-    @Transactional
-    public Admission dischargeAdmission(Long id) {
+    
+        @Transactional
+        public Admission dischargeAdmission(Long id) {
 
-        Admission admission = admissionRepository.findById(id)
-                .orElseThrow(() ->
-                        new RuntimeException("Admission not found"));
+                Admission admission = admissionRepository.findById(id)
+                        .orElseThrow(() ->
+                                new RuntimeException("Admission not found"));
 
-        if (!"ADMITTED".equals(admission.getStatus())) {
-            throw new RuntimeException("Patient is not currently admitted");
+                if (!"ADMITTED".equals(admission.getStatus())) {
+                        throw new RuntimeException("Patient is not currently admitted");
+                }
+
+                BigDecimal roomCharges = calculateRoomCharges(id);
+                BigDecimal nursingCharges = calculateNursingCharges(id);
+
+                List<com.hms.hospitalmanagementsystem.entity.MedicineDispensing> dispensings =
+                        medicineDispensingRepository.findByAdmissionId(id);
+
+                BigDecimal pharmacyCharges = dispensings.stream()
+                        .map(item -> item.getUnitPrice().multiply(
+                                BigDecimal.valueOf(item.getQuantity())
+                        ))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                BigDecimal totalAmount = roomCharges
+                        .add(nursingCharges)
+                        .add(pharmacyCharges);
+
+                BigDecimal insuranceCoverage = admission.getInsuranceCoverage() != null
+                        ? BigDecimal.valueOf(admission.getInsuranceCoverage())
+                        : BigDecimal.ZERO;
+
+                BigDecimal deposit = admission.getDeposit() != null
+                        ? admission.getDeposit()
+                        : BigDecimal.ZERO;
+
+                BigDecimal patientAmount = totalAmount
+                        .multiply(BigDecimal.ONE.subtract(
+                                insuranceCoverage.divide(
+                                        BigDecimal.valueOf(100),
+                                        4,
+                                        java.math.RoundingMode.HALF_UP
+                                )
+                        ))
+                        .subtract(deposit);
+
+                BigDecimal previousPayments = paymentRepository
+                        .findByAdmissionId(id)
+                        .stream()
+                        .map(payment -> payment.getAmount())
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                BigDecimal balanceDue = patientAmount
+                        .subtract(previousPayments);
+
+                if (balanceDue.compareTo(BigDecimal.ZERO) > 0) {
+                        throw new RuntimeException(
+                                "Cannot discharge patient. Outstanding balance: Rs. "
+                                        + balanceDue.setScale(2, java.math.RoundingMode.HALF_UP)
+                        );
+                }
+
+                Bed bed = admission.getBed();
+
+                admission.setStatus("DISCHARGED");
+                bed.setStatus("AVAILABLE");
+
+                bedRepository.save(bed);
+
+                return admissionRepository.save(admission);
         }
 
-        Bed bed = admission.getBed();
-
-        admission.setStatus("DISCHARGED");
-        bed.setStatus("AVAILABLE");
-
-        bedRepository.save(bed);
-
-        return admissionRepository.save(admission);
-    }
 
     public List<Admission> getAllAdmissions() {
         return admissionRepository.findAll();

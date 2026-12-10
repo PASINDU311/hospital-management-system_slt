@@ -186,47 +186,117 @@ function Billing() {
     const [admissionSuccess, setAdmissionSuccess] = React.useState(false)
     const [admissionSuccessMessage, setAdmissionSuccessMessage] = React.useState('')
 
+    
+    
     const fetchAdmissions = async () => {
-            try {
-                const response = await fetch('http://localhost:8080/api/admissions')
+        try {
+            const response = await fetch('http://localhost:8080/api/admissions')
 
-                if (!response.ok) {
-                    throw new Error('Failed to fetch admissions')
-                }
+            if (!response.ok) {
+                throw new Error('Failed to fetch admissions')
+            }
 
-                const data = await response.json()
+            const data = await response.json()
 
-                const admissionPatients = data
-                    .filter((admission) => admission.status === 'ADMITTED')
-                    .map((admission) => ({
+            const admittedList = data.filter(
+                (admission) => admission.status === 'ADMITTED'
+            )
+
+            const admissionPatients = await Promise.all(
+                admittedList.map(async (admission) => {
+                    let totalCharges = 0
+                    let totalPaid = 0
+
+                    try {
+                        const billingResponse = await fetch(
+                            `http://localhost:8080/api/admissions/${admission.id}/billing/breakdown`
+                        )
+
+                        if (!billingResponse.ok) {
+                            throw new Error('Failed to fetch billing breakdown')
+                        }
+
+                        const billingData = await billingResponse.json()
+                        totalCharges = Number(billingData.totalAmount || 0)
+
+                        const paymentsResponse = await fetch(
+                            `http://localhost:8080/api/admissions/${admission.id}/payments`
+                        )
+
+                        if (!paymentsResponse.ok) {
+                            throw new Error('Failed to fetch payments')
+                        }
+
+                        const payments = await paymentsResponse.json()
+
+                        totalPaid = payments.reduce(
+                            (total, payment) => total + Number(payment.amount || 0),
+                            0
+                        )
+
+                    } catch (error) {
+                        console.error(
+                            `Billing error for admission ${admission.id}:`,
+                            error
+                        )
+                    }
+
+                    const insuranceCoverage = Number(
+                        admission.insuranceCoverage || 0
+                    )
+
+                    const deposit = Number(admission.deposit || 0)
+
+                    const netBalance = Math.max(
+                        0,
+                        Math.round(
+                            (
+                                totalCharges * (1 - insuranceCoverage / 100)
+                                - deposit
+                                - totalPaid
+                            ) * 100
+                        ) / 100
+                    )
+
+                    return {
                         admissionId: admission.id,
                         patientId: admission.patient.id,
                         bedId: admission.bed.id,
-                    bed: `${admission.bed.ward.name} - ${admission.bed.bedNumber}`,
-                    name: admission.patient.name,
-                    mrn: admission.patient.medicalRecordNumber,
-                    admitted: admission.admissionDate,
-                    doctor: `${admission.doctor.firstName} ${admission.doctor.lastName}`,
-                    insurance: admission.insurance || 'Not Provided',
-                    insuranceCoverage: admission.insuranceCoverage ?? 0,
-                    deposit: admission.deposit ?? 0,
-                    charges: 'Rs. 0.00',
-                    status: 'In Treatment',
-                    statusType: 'neutral'
-                }))
+                        bed: `${admission.bed.ward.name} - ${admission.bed.bedNumber}`,
+                        name: admission.patient.name,
+                        mrn: admission.patient.medicalRecordNumber,
+                        admitted: admission.admissionDate,
+                        doctor: `${admission.doctor.firstName} ${admission.doctor.lastName}`,
+                        insurance: admission.insurance || 'Not Provided',
+                        insuranceCoverage,
+                        deposit,
+                        charges: `Rs. ${netBalance.toLocaleString('en-LK', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        })}`,
+                        status: 'In Treatment',
+                        statusType: 'neutral'
+                    }
+                })
+            )
 
-                setCensusPatients(admissionPatients)
-                setInvoicePatients(admissionPatients)
-                setSelectedInvoiceAdmissionId((previous) =>
-                    admissionPatients.some((item) => String(item.admissionId) === String(previous))
-                        ? previous
-                        : String(admissionPatients[0]?.admissionId || '')
+            setCensusPatients(admissionPatients)
+            setInvoicePatients(admissionPatients)
+
+            setSelectedInvoiceAdmissionId((previous) =>
+                admissionPatients.some(
+                    (item) => String(item.admissionId) === String(previous)
                 )
+                    ? previous
+                    : String(admissionPatients[0]?.admissionId || '')
+            )
 
-            } catch (error) {
-                console.error('Error fetching admissions:', error)
-            }
+        } catch (error) {
+            console.error('Error fetching admissions:', error)
+        }
     }
+
+
 
     const fetchInvoicePatientDetails = async (patientId) => {
         try {
@@ -596,6 +666,7 @@ function Billing() {
         const [isDischargeModalOpen, setIsDischargeModalOpen] = React.useState(false)
         const [selectedDischargePatient, setSelectedDischargePatient] = React.useState(null)
         const [dischargeSuccess, setDischargeSuccess] = React.useState(false)
+        const [dischargeError, setDischargeError] = React.useState('')
         const handleDischarge = (patient) => {
             setSelectedDischargePatient(patient)
             setIsDischargeModalOpen(true)
@@ -654,6 +725,32 @@ function Billing() {
                     balanceDue: previous.balanceDue - amount,
                 }))
 
+                const updatedBalance = Math.max(
+                    0,
+                    Math.round((balanceDue - amount) * 100) / 100
+                )
+
+                const formattedBalance = `Rs. ${updatedBalance.toLocaleString('en-LK', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                })}`
+
+                setCensusPatients(previous =>
+                    previous.map(patient =>
+                        String(patient.admissionId) === String(selectedInvoiceAdmissionId)
+                            ? { ...patient, charges: formattedBalance }
+                            : patient
+                    )
+                )
+
+                setInvoicePatients(previous =>
+                    previous.map(patient =>
+                        String(patient.admissionId) === String(selectedInvoiceAdmissionId)
+                            ? { ...patient, charges: formattedBalance }
+                            : patient
+                    )
+                )
+
                 setPaymentHistory(previous => [
                     ...previous,
                     {
@@ -701,7 +798,10 @@ function Billing() {
                 )
 
                 if (!response.ok) {
-                    throw new Error('Failed to discharge patient')
+                    const errorData = await response.json()
+                    throw new Error(
+                        errorData.message || 'Failed to discharge patient'
+                    )
                 }
 
                 await fetchAdmissions()
@@ -717,7 +817,7 @@ function Billing() {
 
             } catch (error) {
                 console.error('Discharge error:', error)
-                alert(error.message)
+                setDischargeError(error.message || 'Failed to discharge patient.')
             }
         }
 
@@ -780,15 +880,7 @@ function Billing() {
                         </button>
                     </div>
 
-                    <div className="billing-discharge-details">
-                        <strong>Eleanor Vance</strong>
-                        <p>
-                            Invoice Balance: Rs. {invoicePayment.balanceDue.toLocaleString('en-US', {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                            })}
-                        </p>
-                    </div>
+                    <strong>{selectedInvoiceAdmission?.name || 'N/A'}</strong>
                     <form
                         className="billing-admission-form"
                         onSubmit={handlePaymentSubmit}
@@ -915,6 +1007,24 @@ function Billing() {
             <button
                 type="button"
                 onClick={() => setDischargeSuccess(false)}
+            >
+                ×
+            </button>
+        </div>
+    )}
+
+    {dischargeError && (
+        <div className="billing-error-toast">
+            <span className="material-symbols-outlined">
+                error
+            </span>
+            <div>
+                <strong>Discharge Failed!</strong>
+                <p>{dischargeError}</p>
+            </div>
+            <button
+                type="button"
+                onClick={() => setDischargeError('')}
             >
                 ×
             </button>
