@@ -2,29 +2,15 @@ import React, { useState, useEffect } from 'react'
 import './StaffReports.css'
 import EnterpriseAnalytics from './EnterpriseAnalytics'
 
-const staffMembers = [
-    { id: 1, initials: 'SJ', name: 'Dr. Sarah Jenkins, MD', role: 'Chief of Surgery', department: 'General Surgery', shifts: ['Morning (OR)', 'Morning (OR)', 'Day / Clinic', 'On-Call 24h', 'Morning (OR)'], color: 'navy' },
-    { id: 2, initials: 'MW', name: 'Marcus Webb, BSN, RN', role: 'Charge Nurse', department: 'ICU', shifts: ['Morning 07:00', 'Morning 07:00', 'Morning 07:00', 'Night 23:00', 'Night 23:00'], color: 'teal' },
-    { id: 3, initials: 'DV', name: 'Dr. Donald Vance, MD', role: 'Cardiologist', department: 'Cardiology', shifts: ['Clinic Consult', 'Cath Lab', 'Rounding', 'Morning 07:00', 'On-Call'], color: 'grey' },
-    { id: 4, initials: 'ER', name: 'Elena Rostova, RN', role: 'Staff Nurse II', department: 'Emergency', shifts: ['Eve 15:00', 'Eve 15:00', 'Off Duty', 'Morning 07:00', 'Morning 07:00'], color: 'grey' },
-    { id: 5, initials: 'JW', name: 'James Wilson, PharmD', role: 'Lead Pharmacist', department: 'Inpatient Pharmacy', shifts: ['Morning 07:00', 'Morning 07:00', 'Morning 07:00', 'Morning 07:00', 'Eve 15:00'], color: 'navy' },
-    { id: 6, initials: 'PN', name: 'Priya Nair, MS, MLS', role: 'Medical Technologist', department: 'Laboratory', shifts: ['Morning 07:00', 'Morning 07:00', 'Eve 15:00', 'Eve 15:00', 'Off Duty'], color: 'grey' },
-]
+
 
 function StaffReports() {
     const [activeTab, setActiveTab] = useState('roster')
     const [activeShift, setActiveShift] = useState('A')
     const [searchTerm, setSearchTerm] = useState('')
     const [selectedDepartment, setSelectedDepartment] = useState('All Departments')
-    const [departments, setDepartments] = useState([
-        'General Surgery',
-        'ICU',
-        'Cardiology',
-        'Emergency',
-        'Inpatient Pharmacy',
-        'Laboratory',
-        'Administration',
-    ])
+    const [departments, setDepartments] = useState([])
+    const [departmentRecords, setDepartmentRecords] = useState([])
     const [isDepartmentModalOpen, setIsDepartmentModalOpen] = useState(false)
     const [isEditDepartment, setIsEditDepartment] = useState(false)
     const [originalDepartmentName, setOriginalDepartmentName] = useState('')
@@ -46,19 +32,23 @@ function StaffReports() {
     useEffect(() => {
         const fetchStaffData = async () => {
             try {
-                const [staffResponse, doctorResponse, attendanceResponse] = await Promise.all([
+                const [staffResponse, doctorResponse, attendanceResponse, leaveResponse, departmentResponse] = await Promise.all([
                     fetch('http://localhost:8080/api/staff'),
                     fetch('http://localhost:8080/api/doctors'),
-                    fetch('http://localhost:8080/api/attendance')
+                    fetch('http://localhost:8080/api/attendance'),
+                    fetch('http://localhost:8080/api/leave-requests'),
+                    fetch('http://localhost:8080/api/departments')
                 ])
 
-                if (!staffResponse.ok || !doctorResponse.ok || !attendanceResponse.ok) {
+                if (!staffResponse.ok || !doctorResponse.ok || !attendanceResponse.ok || !leaveResponse.ok || !departmentResponse.ok) {
                     throw new Error('Failed to fetch staff, doctors or attendance')
                 }
 
                 const staffData = await staffResponse.json()
                 const doctorData = await doctorResponse.json()
                 const attendanceData = await attendanceResponse.json()
+                const leaveData = await leaveResponse.json()
+                const departmentData = await departmentResponse.json()
 
                 const formattedStaff = staffData.map(staff => ({
                     id: `EMP-${staff.id}`,
@@ -101,6 +91,9 @@ function StaffReports() {
                 }))
 
                 setAttendanceRecords(formattedAttendance)
+                setLeaveRequests(leaveData)
+                setDepartmentRecords(departmentData)
+                setDepartments(departmentData.map(department => department.name))
 
 
                 const allStaff = [...formattedDoctors, ...formattedStaff]
@@ -119,38 +112,7 @@ function StaffReports() {
     const [attendanceDateFilter, setAttendanceDateFilter] = useState(
         new Date().toLocaleDateString('en-CA')
     )
-    const [leaveRequests, setLeaveRequests] = useState([
-        {
-            id: 1,
-            staffName: 'Marcus Webb, BSN, RN',
-            department: 'ICU',
-            leaveType: 'Annual Leave',
-            startDate: '2026-11-20',
-            endDate: '2026-11-22',
-            reason: 'Personal matters',
-            status: 'Pending'
-        },
-        {
-            id: 2,
-            staffName: 'Elena Rostova, RN',
-            department: 'Emergency',
-            leaveType: 'Medical Leave',
-            startDate: '2026-11-24',
-            endDate: '2026-11-25',
-            reason: 'Medical appointment',
-            status: 'Approved'
-        },
-        {
-            id: 3,
-            staffName: 'James Wilson, PharmD',
-            department: 'Inpatient Pharmacy',
-            leaveType: 'Casual Leave',
-            startDate: '2026-11-26',
-            endDate: '2026-11-26',
-            reason: 'Personal work',
-            status: 'Rejected'
-        }
-    ])
+    const [leaveRequests, setLeaveRequests] = useState([])
 
     const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
 
@@ -373,10 +335,7 @@ function StaffReports() {
 
             handleCheckIn()
 
-            setStaffNotification({
-                type: 'success',
-                message: `${staff.name} checked in successfully!`,
-            })
+            
         } else if (!existingRecord.checkOut) {
             const handleCheckOut = async () => {
                 try {
@@ -437,10 +396,7 @@ function StaffReports() {
 
             handleCheckOut()
 
-            setStaffNotification({
-                type: 'success',
-                message: `${staff.name} checked out successfully!`,
-            })
+            
         } else {
             setStaffNotification({
                 type: 'error',
@@ -453,7 +409,7 @@ function StaffReports() {
         }, 4000)
     }
 
-    const handleLeaveSubmit = (e) => {
+    const handleLeaveSubmit = async (e) => {
         e.preventDefault()
 
         if (
@@ -478,13 +434,45 @@ function StaffReports() {
             return
         }
 
+        const selectedStaff = registeredStaff.find(
+            staff => staff.name === leaveForm.staffName
+        )
+
         const newRequest = {
-            id: Date.now(),
-            ...leaveForm,
-            status: 'Pending'
+            staffId: Number(selectedStaff?.id.split('-')[1]),
+            staffName: leaveForm.staffName,
+            department: leaveForm.department,
+            leaveType: leaveForm.leaveType,
+            startDate: leaveForm.startDate,
+            endDate: leaveForm.endDate,
+            reason: leaveForm.reason
         }
 
-        setLeaveRequests(prev => [newRequest, ...prev])
+        try {
+            const response = await fetch('http://localhost:8080/api/leave-requests', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(newRequest)
+            })
+
+            if (!response.ok) {
+                throw new Error('Failed to submit leave request')
+            }
+
+            const savedRequest = await response.json()
+            setLeaveRequests(prev => [savedRequest, ...prev])
+
+        } catch (error) {
+            console.error('Leave submission error:', error)
+
+            setStaffNotification({
+                type: 'error',
+                message: 'Failed to submit leave request.'
+            })
+            return
+        }
         setLeaveForm({
             staffName: '',
             department: '',
@@ -501,14 +489,42 @@ function StaffReports() {
         })
     }
 
-    const handleLeaveStatus = (id, newStatus) => {
-        setLeaveRequests(prev =>
-            prev.map(request =>
-                request.id === id
-                    ? { ...request, status: newStatus }
-                    : request
+    const handleLeaveStatus = async (id, newStatus) => {
+        try {
+            const response = await fetch(
+                `http://localhost:8080/api/leave-requests/${id}/status`,
+                {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        status: newStatus
+                    })
+                }
             )
-        )
+
+            if (!response.ok) {
+                throw new Error('Failed to update leave status')
+            }
+
+            const updatedRequest = await response.json()
+
+            setLeaveRequests(prev =>
+                prev.map(request =>
+                    request.id === id ? updatedRequest : request
+                )
+            )
+
+        } catch (error) {
+            console.error('Leave status update error:', error)
+
+            setStaffNotification({
+                type: 'error',
+                message: 'Failed to update leave status.'
+            })
+            return
+        }
 
         setStaffNotification({
             type: 'success',
@@ -602,7 +618,8 @@ function StaffReports() {
         return true
     }
 
-    const handleDepartmentSubmit = (e) => {
+    
+    const handleDepartmentSubmit = async (e) => {
         e.preventDefault()
 
         const name = departmentForm.name.trim()
@@ -628,93 +645,128 @@ function StaffReports() {
             return
         }
 
-        if (isEditDepartment) {
-            const oldName = originalDepartmentName
-
-            setDepartments(previous =>
-                previous.map(department =>
-                    department === oldName ? name : department
-                )
+        try {
+            const existingDepartment = departmentRecords.find(
+                department => department.name === originalDepartmentName
             )
 
-            setDepartmentDetails(previous => {
-                const updated = { ...previous }
-                delete updated[oldName]
-
-                updated[name] = {
-                    head: departmentForm.head,
-                    location: departmentForm.location,
-                    contact: departmentForm.contact,
+            const response = await fetch(
+                isEditDepartment
+                    ? `http://localhost:8080/api/departments/${existingDepartment.id}`
+                    : 'http://localhost:8080/api/departments',
+                {
+                    method: isEditDepartment ? 'PUT' : 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        name,
+                        head: departmentForm.head,
+                        location: departmentForm.location,
+                        contact: departmentForm.contact,
+                    }),
                 }
+            )
 
-                return updated
-            })
+            if (!response.ok) {
+                throw new Error('Failed to save department')
+            }
+
+            const savedDepartment = await response.json()
+
+            const updatedRecords = isEditDepartment
+                ? departmentRecords.map(department =>
+                    department.id === savedDepartment.id
+                        ? savedDepartment
+                        : department
+                )
+                : [...departmentRecords, savedDepartment]
+
+            setDepartmentRecords(updatedRecords)
+            setDepartments(updatedRecords.map(department => department.name))
 
             setStaffNotification({
                 type: 'success',
-                message: `${name} department updated successfully!`,
+                message: `${name} department ${isEditDepartment ? 'updated' : 'added'} successfully!`,
             })
-        } else {
-            setDepartments(previous => [...previous, name])
 
-            setDepartmentDetails(previous => ({
-                ...previous,
-                [name]: {
-                    head: departmentForm.head,
-                    location: departmentForm.location,
-                    contact: departmentForm.contact,
-                },
-            }))
+            setDepartmentForm({
+                name: '',
+                head: '',
+                location: '',
+                contact: '',
+            })
 
+            setIsDepartmentModalOpen(false)
+            setIsEditDepartment(false)
+            setOriginalDepartmentName('')
+
+        } catch (error) {
             setStaffNotification({
-                type: 'success',
-                message: `${name} department added successfully!`,
+                type: 'error',
+                message: error.message,
             })
         }
-
-        setDepartmentForm({
-            name: '',
-            head: '',
-            location: '',
-            contact: '',
-        })
-
-        setIsDepartmentModalOpen(false)
-        setIsEditDepartment(false)
-        setOriginalDepartmentName('')
 
         setTimeout(() => {
             setStaffNotification({ type: '', message: '' })
         }, 4000)
     }
 
-    const handleConfirmDepartmentDelete = () => {
+
+    
+    const handleConfirmDepartmentDelete = async () => {
         if (!selectedDepartmentToDelete) return
 
         const departmentName = selectedDepartmentToDelete
 
-        setDepartments(previous =>
-            previous.filter(item => item !== departmentName)
-        )
+        try {
+            const department = departmentRecords.find(
+                item => item.name === departmentName
+            )
 
-        setDepartmentDetails(previous => {
-            const updated = { ...previous }
-            delete updated[departmentName]
-            return updated
-        })
+            if (!department) {
+                throw new Error('Department not found')
+            }
 
-        setIsDeleteDepartmentModalOpen(false)
-        setSelectedDepartmentToDelete('')
+            const response = await fetch(
+                `http://localhost:8080/api/departments/${department.id}`,
+                {
+                    method: 'DELETE',
+                }
+            )
 
-        setStaffNotification({
-            type: 'success',
-            message: `${departmentName} department deleted successfully!`,
-        })
+            if (!response.ok) {
+                throw new Error('Failed to delete department')
+            }
+
+            const updatedRecords = departmentRecords.filter(
+                item => item.id !== department.id
+            )
+
+            setDepartmentRecords(updatedRecords)
+            setDepartments(updatedRecords.map(item => item.name))
+
+            setIsDeleteDepartmentModalOpen(false)
+            setSelectedDepartmentToDelete('')
+
+            setStaffNotification({
+                type: 'success',
+                message: `${departmentName} department deleted successfully!`,
+            })
+
+        } catch (error) {
+            setStaffNotification({
+                type: 'error',
+                message: error.message,
+            })
+        }
 
         setTimeout(() => {
             setStaffNotification({ type: '', message: '' })
         }, 4000)
     }
+
 
     return ( 
         <div className="staff-reports-page">
@@ -875,13 +927,11 @@ function StaffReports() {
                                 required
                             >
                                 <option value="">Select Department</option>
-                                <option value="General Surgery">General Surgery</option>
-                                <option value="ICU">ICU</option>
-                                <option value="Cardiology">Cardiology</option>
-                                <option value="Emergency">Emergency</option>
-                                <option value="Inpatient Pharmacy">Inpatient Pharmacy</option>
-                                <option value="Laboratory">Laboratory</option>
-                                <option value="Administration">Administration</option>
+                                {departments.map(department => (
+                                    <option key={department} value={department}>
+                                        {department}
+                                    </option>
+                                ))}
                             </select>
 
                             <label>Email Address</label>
@@ -1119,12 +1169,11 @@ function StaffReports() {
                                 onChange={e => setSelectedDepartment(e.target.value)}
                             >
                                 <option>All Departments</option>
-                                <option>ICU</option>
-                                <option>Emergency</option>
-                                <option>Cardiology</option>
-                                <option>Laboratory</option>
-                                <option>General Surgery</option>
-                                <option>Inpatient Pharmacy</option>
+                                {departments.map(department => (
+                                    <option key={department} value={department}>
+                                        {department}
+                                    </option>
+                                ))}
                             </select>
 
                             <input
@@ -1178,30 +1227,30 @@ function StaffReports() {
                                 </div>
 
                                 <div className="staff-department-grid">
-                                    {departments.map((department, index) => (
+                                    {departmentRecords.map((department, index) => (
                                         <div className="staff-department-card" key={department}>
                                             <div className="staff-department-icon">
                                                 <span className="material-symbols-outlined">business</span>
                                             </div>
 
                                             <div className="staff-department-info">
-                                                <h4>{department}</h4>
+                                                <h4>{department.name}</h4>
 
-                                                {departmentDetails[department]?.head && (
+                                                {department.head && (
                                                     <p>
-                                                        <strong>Department Head:</strong> {departmentDetails[department].head}
+                                                        <strong>Department Head:</strong> {department.head}
                                                     </p>
                                                 )}
 
-                                                {departmentDetails[department]?.location && (
+                                                {department.location && (
                                                     <p>
-                                                        <strong>Location:</strong> {departmentDetails[department].location}
+                                                        <strong>Location:</strong> {department.location}
                                                     </p>
                                                 )}
 
-                                                {departmentDetails[department]?.contact && (
+                                                {department.contact && (
                                                     <p>
-                                                        <strong>Contact:</strong> {departmentDetails[department].contact}
+                                                        <strong>Contact:</strong> {department.contact}
                                                     </p>
                                                 )}
                                                 <p>
@@ -1217,13 +1266,13 @@ function StaffReports() {
                                                 title="Edit Department"
                                                 onClick={() => {
                                                     setIsEditDepartment(true)
-                                                    setOriginalDepartmentName(department)
+                                                    setOriginalDepartmentName(department.name)
 
                                                     setDepartmentForm({
-                                                        name: department,
-                                                        head: departmentDetails[department]?.head || '',
-                                                        location: departmentDetails[department]?.location || '',
-                                                        contact: departmentDetails[department]?.contact || '',
+                                                        name: department.name,
+                                                        head: department.head || '',
+                                                        location: department.location || '',
+                                                        contact: department.contact || '',
                                                     })
 
                                                     setIsDepartmentModalOpen(true)
@@ -1237,7 +1286,7 @@ function StaffReports() {
                                                 className="staff-department-delete"
                                                 title="Delete Department"
                                                 onClick={() => {
-                                                    setSelectedDepartmentToDelete(department)
+                                                    setSelectedDepartmentToDelete(department.name)
                                                     setIsDeleteDepartmentModalOpen(true)
                                                 }}
                                             >
@@ -1426,12 +1475,23 @@ function StaffReports() {
                                                                     ? (() => {
                                                                         const [ih, im] = record.checkIn.split(':').map(Number)
                                                                         const [oh, om] = record.checkOut.split(':').map(Number)
-                                                                        const minutes = (oh * 60 + om) - (ih * 60 + im)
-                                                                        return minutes >= 0
-                                                                            ? `${Math.floor(minutes / 60)}h ${minutes % 60}m`
-                                                                            : '--'
+
+                                                                        let checkInMinutes = ih * 60 + im
+                                                                        let checkOutMinutes = oh * 60 + om
+
+                                                                        if (checkOutMinutes < checkInMinutes) {
+                                                                            checkOutMinutes += 24 * 60
+                                                                        }
+
+                                                                        const totalMinutes = checkOutMinutes - checkInMinutes
+                                                                        const hours = Math.floor(totalMinutes / 60)
+                                                                        const minutes = totalMinutes % 60
+
+                                                                        return `${hours}h ${minutes}m`
                                                                     })()
-                                                                    : record?.checkIn ? 'In Progress' : '--'}
+                                                                    : record?.checkIn
+                                                                        ? 'In Progress'
+                                                                        : '--'}
                                                             </td>
                                                             <td>
                                                                 <span className={`staff-attendance-status ${(record?.status || 'Not Checked In').toLowerCase().replaceAll(' ', '-')}`}>
