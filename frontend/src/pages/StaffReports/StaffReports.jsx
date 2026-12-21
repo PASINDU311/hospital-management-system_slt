@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import './StaffReports.css'
 import EnterpriseAnalytics from './EnterpriseAnalytics'
 
@@ -39,50 +39,86 @@ function StaffReports() {
     })
     const [departmentDetails, setDepartmentDetails] = useState({})
     const [isStaffModalOpen, setIsStaffModalOpen] = useState(false)
+    
     const [registeredStaff, setRegisteredStaff] = useState([])
-    const [attendanceRecords, setAttendanceRecords] = useState([
-        {
-            id: 1,
-            staffId: 1,
-            name: 'Dr. Sarah Jenkins, MD',
-            department: 'General Surgery',
-            date: '2026-11-18',
-            checkIn: '07:00',
-            checkOut: '15:00',
-            status: 'Present',
-        },
-        {
-            id: 2,
-            staffId: 2,
-            name: 'Marcus Webb, BSN, RN',
-            department: 'ICU',
-            date: '2026-11-18',
-            checkIn: '07:25',
-            checkOut: '',
-            status: 'Late',
-        },
-        {
-            id: 3,
-            staffId: 3,
-            name: 'Dr. Donald Vance, MD',
-            department: 'Cardiology',
-            date: '2026-11-18',
-            checkIn: '07:00',
-            checkOut: '15:00',
-            status: 'Present',
-        },
-        {
-            id: 4,
-            staffId: 4,
-            name: 'Elena Rostova, RN',
-            department: 'Emergency',
-            date: '2026-11-18',
-            checkIn: '',
-            checkOut: '',
-            status: 'Absent',
-        },
-    ])
-    const [attendanceDateFilter, setAttendanceDateFilter] = useState('2026-11-18')
+    const [selectedStaff, setSelectedStaff] = useState(null)
+
+    useEffect(() => {
+        const fetchStaffData = async () => {
+            try {
+                const [staffResponse, doctorResponse, attendanceResponse] = await Promise.all([
+                    fetch('http://localhost:8080/api/staff'),
+                    fetch('http://localhost:8080/api/doctors'),
+                    fetch('http://localhost:8080/api/attendance')
+                ])
+
+                if (!staffResponse.ok || !doctorResponse.ok || !attendanceResponse.ok) {
+                    throw new Error('Failed to fetch staff, doctors or attendance')
+                }
+
+                const staffData = await staffResponse.json()
+                const doctorData = await doctorResponse.json()
+                const attendanceData = await attendanceResponse.json()
+
+                const formattedStaff = staffData.map(staff => ({
+                    id: `EMP-${staff.id}`,
+                    initials: `${staff.firstName[0]}${staff.lastName[0]}`.toUpperCase(),
+                    name: `${staff.firstName} ${staff.lastName}`,
+                    role: staff.role,
+                    department: staff.department,
+                    email: staff.email,
+                    phone: staff.phone,
+                    status: staff.status,
+                    shifts: ['Not Assigned', 'Not Assigned', 'Not Assigned', 'Not Assigned', 'Not Assigned'],
+                    color: 'teal'
+                }))
+
+                
+                const formattedDoctors = doctorData.map(doctor => ({
+                    id: `DOC-${doctor.id}`,
+                    initials: `${doctor.firstName[0]}${doctor.lastName[0]}`.toUpperCase(),
+                    name: `Dr. ${doctor.firstName} ${doctor.lastName}`,
+                    role: doctor.specialization,
+                    department: doctor.department,
+                    email: doctor.email,
+                    phone: doctor.phone,
+                    status: 'ACTIVE',
+                    shifts: [
+                        'Not Assigned',
+                        'Not Assigned',
+                        'Not Assigned',
+                        'Not Assigned',
+                        'Not Assigned'
+                    ],
+                    color: 'navy'
+                }))
+
+                const formattedAttendance = attendanceData.map(record => ({
+                    ...record,
+                    name: record.staffName,
+                    checkIn: record.checkIn ? record.checkIn.slice(0, 5) : '',
+                    checkOut: record.checkOut ? record.checkOut.slice(0, 5) : ''
+                }))
+
+                setAttendanceRecords(formattedAttendance)
+
+
+                const allStaff = [...formattedDoctors, ...formattedStaff]
+                setRegisteredStaff(allStaff)
+                setSelectedStaff(allStaff[0] || null)
+
+            } catch (error) {
+                console.error('Staff fetch error:', error)
+            }
+        }
+
+        fetchStaffData()
+    }, [])
+
+    const [attendanceRecords, setAttendanceRecords] = useState([])
+    const [attendanceDateFilter, setAttendanceDateFilter] = useState(
+        new Date().toLocaleDateString('en-CA')
+    )
     const [leaveRequests, setLeaveRequests] = useState([
         {
             id: 1,
@@ -140,7 +176,7 @@ function StaffReports() {
         phone: '',
     })
 
-    const filteredStaff = [...staffMembers, ...registeredStaff].filter(staff => {
+    const filteredStaff = registeredStaff.filter(staff => {
         const matchesSearch =
             staff.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
             staff.department.toLowerCase().includes(searchTerm.toLowerCase())
@@ -151,6 +187,10 @@ function StaffReports() {
 
         return matchesSearch && matchesDepartment
     })
+
+    const handleSelectStaff = (staff) => {
+        setSelectedStaff(staff)
+    }
 
     const filteredAttendanceRecords = attendanceRecords.filter(record => {
         const matchesSearch =
@@ -167,13 +207,15 @@ function StaffReports() {
         return matchesSearch && matchesDepartment && matchesDate
     })
 
-    const handleStaffSubmit = (e) => {
+    const handleStaffSubmit = async (e) => {
         e.preventDefault()
 
         if (
             !staffForm.name.trim() ||
             !staffForm.role.trim() ||
-            !staffForm.department
+            !staffForm.department ||
+            !staffForm.email.trim() ||
+            !staffForm.phone.trim()
         ) {
             setStaffNotification({
                 type: 'error',
@@ -182,94 +224,218 @@ function StaffReports() {
             return
         }
 
-        const newStaff = {
-            id: Date.now(),
-            initials: staffForm.name
-                .split(' ')
-                .map(word => word[0])
-                .join('')
-                .slice(0, 2)
-                .toUpperCase(),
-            name: staffForm.name,
-            role: staffForm.role,
-            department: staffForm.department,
-            email: staffForm.email,
-            phone: staffForm.phone,
-            shifts: [
-                'Not Assigned',
-                'Not Assigned',
-                'Not Assigned',
-                'Not Assigned',
-                'Not Assigned',
-            ],
-            color: 'teal',
+        const nameParts = staffForm.name.trim().split(/\s+/)
+
+        if (nameParts.length < 2) {
+            setStaffNotification({
+                type: 'error',
+                message: 'Please enter first name and last name.',
+            })
+            return
         }
 
-        setRegisteredStaff(previous => [...previous, newStaff])
+        const newStaffData = {
+            firstName: nameParts[0],
+            lastName: nameParts.slice(1).join(' '),
+            email: staffForm.email.trim(),
+            phone: staffForm.phone.trim(),
+            gender: 'Not Specified',
+            role: staffForm.role.trim(),
+            department: staffForm.department,
+            qualification: '',
+            experience: 0,
+            employmentType: 'FULL_TIME',
+            address: ''
+        }
 
-        setStaffForm({
-            name: '',
-            role: '',
-            department: '',
-            email: '',
-            phone: '',
-        })
+        try {
+            const response = await fetch('http://localhost:8080/api/staff', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(newStaffData)
+            })
 
-        setIsStaffModalOpen(false)
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => null)
+                throw new Error(errorData?.message || 'Staff registration failed.')
+            }
 
-        setStaffNotification({
-            type: 'success',
-            message: `${newStaff.name} has been registered successfully!`,
-        })
+            const savedStaff = await response.json()
 
-        setTimeout(() => {
-            setStaffNotification({ type: '', message: '' })
-        }, 4000)
+            const formattedStaff = {
+                id: `EMP-${savedStaff.id}`,
+                initials: `${savedStaff.firstName[0]}${savedStaff.lastName[0]}`.toUpperCase(),
+                name: `${savedStaff.firstName} ${savedStaff.lastName}`,
+                role: savedStaff.role,
+                department: savedStaff.department,
+                email: savedStaff.email,
+                phone: savedStaff.phone,
+                status: savedStaff.status,
+                shifts: [
+                    'Not Assigned',
+                    'Not Assigned',
+                    'Not Assigned',
+                    'Not Assigned',
+                    'Not Assigned'
+                ],
+                color: 'teal'
+            }
+
+            setRegisteredStaff(previous => [...previous, formattedStaff])
+
+            setStaffForm({
+                name: '',
+                role: '',
+                department: '',
+                email: '',
+                phone: '',
+            })
+
+            setIsStaffModalOpen(false)
+
+            setStaffNotification({
+                type: 'success',
+                message: `${formattedStaff.name} has been registered successfully!`
+            })
+
+        } catch (error) {
+            setStaffNotification({
+                type: 'error',
+                message: error.message
+            })
+        }
     }
 
     const handleAttendanceAction = (staff) => {
-        const today = '2026-11-18'
+        const today = new Date().toLocaleDateString('en-CA')
+        const numericStaffId = Number(staff.id.split('-')[1])
 
         const existingRecord = attendanceRecords.find(
-            record => record.staffId === staff.id && record.date === today
+            record => Number(record.staffId) === numericStaffId && record.date === today
         )
 
         if (!existingRecord) {
-            setAttendanceRecords(previous => [
-                ...previous,
-                {
-                    id: Date.now(),
-                    staffId: staff.id,
-                    name: staff.name,
-                    department: staff.department,
-                    date: today,
-                    checkIn: new Date().toLocaleTimeString('en-GB', {
+            const handleCheckIn = async () => {
+                try {
+                    const now = new Date()
+                    const checkInTime = now.toLocaleTimeString('en-GB', {
                         hour: '2-digit',
                         minute: '2-digit',
-                    }),
-                    checkOut: '',
-                    status: 'Present',
-                },
-            ])
+                        second: '2-digit'
+                    })
+
+                    const response = await fetch('http://localhost:8080/api/attendance', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            staffId: numericStaffId,
+                            staffName: staff.name,
+                            department: staff.department,
+                            date: today,
+                            checkIn: checkInTime,
+                            checkOut: null,
+                            status: 'Present'
+                        })
+                    })
+
+                    if (!response.ok) {
+                        throw new Error('Failed to save attendance')
+                    }
+
+                    const savedRecord = await response.json()
+
+                    setAttendanceRecords(previous => [
+                        ...previous,
+                        {
+                            ...savedRecord,
+                            name: savedRecord.staffName,
+                            checkIn: savedRecord.checkIn?.slice(0, 5) || '',
+                            checkOut: savedRecord.checkOut?.slice(0, 5) || ''
+                        }
+                    ])
+
+                    setStaffNotification({
+                        type: 'success',
+                        message: `${staff.name} checked in successfully!`
+                    })
+                } catch (error) {
+                    console.error('Check-in error:', error)
+                    setStaffNotification({
+                        type: 'error',
+                        message: 'Failed to save check-in.'
+                    })
+                }
+            }
+
+            handleCheckIn()
 
             setStaffNotification({
                 type: 'success',
                 message: `${staff.name} checked in successfully!`,
             })
         } else if (!existingRecord.checkOut) {
-            setAttendanceRecords(previous =>
-                previous.map(record =>
-                    record.id === existingRecord.id
-                        ? {
-                            ...record,
-                            checkOut: new Date().toLocaleTimeString('en-GB', {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                            }),
+            const handleCheckOut = async () => {
+                try {
+                    const now = new Date()
+                    const checkOutTime = now.toLocaleTimeString('en-GB', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    })
+
+                    const response = await fetch(
+                        `http://localhost:8080/api/attendance/${existingRecord.id}`,
+                        {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                ...existingRecord,
+                                staffId: numericStaffId,
+                                staffName: staff.name,
+                                checkOut: checkOutTime
+                            })
                         }
-                        : record
-                )
-            )
+                    )
+
+                    if (!response.ok) {
+                        throw new Error('Failed to update attendance')
+                    }
+
+                    const updatedRecord = await response.json()
+
+                    setAttendanceRecords(previous =>
+                        previous.map(record =>
+                            record.id === existingRecord.id
+                                ? {
+                                    ...updatedRecord,
+                                    name: updatedRecord.staffName,
+                                    checkIn: updatedRecord.checkIn?.slice(0, 5) || '',
+                                    checkOut: updatedRecord.checkOut?.slice(0, 5) || ''
+                                }
+                                : record
+                        )
+                    )
+
+                    setStaffNotification({
+                        type: 'success',
+                        message: `${staff.name} checked out successfully!`
+                    })
+                } catch (error) {
+                    console.error('Check-out error:', error)
+                    setStaffNotification({
+                        type: 'error',
+                        message: 'Failed to save check-out.'
+                    })
+                }
+            }
+
+            handleCheckOut()
 
             setStaffNotification({
                 type: 'success',
@@ -352,7 +518,7 @@ function StaffReports() {
 
 
     const handleExportDepartmentReport = () => {
-        const allStaff = [...staffMembers, ...registeredStaff]
+        const allStaff = registeredStaff
 
         const rows = [
             ['Department', 'Total Staff', 'Present', 'Absent'],
@@ -629,18 +795,18 @@ function StaffReports() {
 
                 <div className="staff-metric-card navy-accent">
                     <span className="metric-label">TOTAL ACTIVE WORKFORCE</span>
-                    <h2>482 <small>Headcount</small></h2>
+                    <h2>{registeredStaff.length} <small>Headcount</small></h2>
                     <div className="metric-details">
-                        <span>Doctors: <b>142</b></span>
-                        <span>Nurses: <b>228</b></span>
-                        <span>Allied: <b>64</b></span>
-                        <span>Ops/Admin: <b>48</b></span>
+                        <span>Doctors: <b>{registeredStaff.filter(staff => staff.id.startsWith('DOC-')).length}</b></span>
+                        <span>Nurses: <b>{registeredStaff.filter(staff => staff.role?.toLowerCase().includes('nurse')).length}</b></span>
+                        <span>Allied: <b>{registeredStaff.filter(staff => !staff.id.startsWith('DOC-') && !staff.role?.toLowerCase().includes('nurse') && !['admin', 'administrator'].includes(staff.role?.toLowerCase())).length}</b></span>
+                        <span>Ops/Admin: <b>{registeredStaff.filter(staff => ['admin', 'administrator'].includes(staff.role?.toLowerCase())).length}</b></span>
                     </div>
                 </div>
 
                 <div className="staff-metric-card teal-accent">
                     <span className="metric-label">SHIFT A (MORNING) COVERAGE</span>
-                    <h2>186 <small>/ 194 Required</small></h2>
+                    <h2>{registeredStaff.length} <small>Staff Registered</small></h2>
                     <div className="staff-progress">
                         <span style={{ width: '96%' }}></span>
                     </div>
@@ -648,22 +814,20 @@ function StaffReports() {
                 </div>
 
                 <div className="staff-metric-card cyan-accent">
-                    <span className="metric-label">BIOMETRIC ATTENDANCE TODAY</span>
-                    <h2>182 <small>Present at Stations</small></h2>
+                    <span className="metric-label">REGISTERED STAFF OVERVIEW</span>
+                    <h2>{registeredStaff.length} <small>Registered Staff</small></h2>
                     <div className="attendance-breakdown">
-                        <span>182 <small>On Time</small></span>
-                        <span>6 <small>Late</small></span>
-                        <span>4 <small>Excused</small></span>
-                        <span>2 <small>Unplanned</small></span>
+                        <span>{registeredStaff.filter(staff => staff.status === 'ACTIVE').length} <small>Active</small></span>
+                        <span>{registeredStaff.filter(staff => staff.status !== 'ACTIVE').length} <small>Inactive</small></span>
                     </div>
                 </div>
 
                 <div className="staff-metric-card navy-accent">
                     <span className="metric-label">CREDENTIAL & LICENSURE</span>
-                    <h2>0 <small>Critical Lapsed</small></h2>
+                    <h2>Not Tracked <small>License Status</small></h2>
                     <div className="credential-warning">
-                        <span className="material-symbols-outlined">notifications_active</span>
-                        5 Expiring in less than 30 days
+                        <span className="material-symbols-outlined">info</span>
+                        License expiry tracking is not configured yet
                     </div>
                 </div>
 
@@ -899,7 +1063,7 @@ function StaffReports() {
                                 className={activeTab === 'directory' ? 'active' : ''}
                                 onClick={() => setActiveTab('directory')}
                             >
-                                Staff Directory (482)
+                                Staff Directory ({registeredStaff.length})
                             </button>
 
                             <button
@@ -1041,12 +1205,9 @@ function StaffReports() {
                                                     </p>
                                                 )}
                                                 <p>
-                                                    {staffMembers.filter(
+                                                    {registeredStaff.filter(
                                                         staff => staff.department === department
-                                                    ).length +
-                                                        registeredStaff.filter(
-                                                            staff => staff.department === department
-                                                        ).length} Staff Members
+                                                    ).length} Staff Members
                                                 </p>
                                             </div>
 
@@ -1111,7 +1272,11 @@ function StaffReports() {
 
                                         <tbody>
                                             {filteredStaff.map(staff => (
-                                                <tr key={staff.id}>
+                                                <tr
+                                                    key={staff.id}
+                                                    onClick={() => handleSelectStaff(staff)}
+                                                    style={{ cursor: 'pointer' }}
+                                                >
                                                     <td>
                                                         <div className="staff-identity">
                                                             <span className={`staff-avatar ${staff.color}`}>
@@ -1138,7 +1303,7 @@ function StaffReports() {
                                 </div>
 
                                 <div className="roster-footer">
-                                    <span>Showing {filteredStaff.length} of 482 active records</span>
+                                    <span>Showing {filteredStaff.length} of {registeredStaff.length} total records</span>
                                 </div>
 
                             </div>
@@ -1177,10 +1342,13 @@ function StaffReports() {
                                                         </td>
                                                         <td>{staff.role}</td>
                                                         <td>{staff.department}</td>
-                                                        <td>EMP-{String(staff.id).padStart(4, '0')}</td>
+                                                        <td>{staff.id.startsWith('DOC-')
+                                                            ? `DOC-${staff.id.replace('DOC-', '').padStart(4, '0')}`
+                                                            : `EMP-${staff.id.replace('EMP-', '').padStart(4, '0')}`}
+                                                        </td>
                                                         <td>
                                                             <span className="staff-directory-status">
-                                                                Active
+                                                                {staff.status || 'UNKNOWN'}
                                                             </span>
                                                         </td>
                                                     </tr>
@@ -1237,64 +1405,65 @@ function StaffReports() {
                                             </tr>
                                         </thead>
 
+                                        
                                         <tbody>
-                                            {filteredAttendanceRecords.length > 0 ? (
-                                                filteredAttendanceRecords.map(record => (
-                                                    <tr key={record.id}>
-                                                        <td>{record.name}</td>
-                                                        <td>{record.department}</td>
-                                                        <td>{record.checkIn || '--'}</td>
-                                                        <td>{record.checkOut || '--'}</td>
-                                                        <td>
-                                                            {record.checkIn && record.checkOut
-                                                                ? (() => {
-                                                                    const [inHour, inMinute] = record.checkIn.split(':').map(Number)
-                                                                    const [outHour, outMinute] = record.checkOut.split(':').map(Number)
-                                                                    const minutes = (outHour * 60 + outMinute) - (inHour * 60 + inMinute)
-                                                                    return minutes >= 0
-                                                                        ? `${Math.floor(minutes / 60)}h ${minutes % 60}m`
-                                                                        : '--'
-                                                                })()
-                                                                : 'In Progress'}
-                                                        </td>
-                                                        <td>
-                                                            <span className={`staff-attendance-status ${record.status.toLowerCase()}`}>
-                                                                {record.status}
-                                                            </span>
-                                                        </td>
-                                                        <td>
-                                                            {record.status === 'Absent' ? (
-                                                                <span className="staff-attendance-disabled">
-                                                                    Not Available
+                                            {filteredStaff.length > 0 ? (
+                                                filteredStaff.map(staff => {
+                                                    const numericStaffId = Number(staff.id.split('-')[1])
+
+                                                    const record = filteredAttendanceRecords.find(
+                                                        item => Number(item.staffId) === numericStaffId
+                                                    )
+
+                                                    return (
+                                                        <tr key={staff.id}>
+                                                            <td>{staff.name}</td>
+                                                            <td>{staff.department}</td>
+                                                            <td>{record?.checkIn || '--'}</td>
+                                                            <td>{record?.checkOut || '--'}</td>
+                                                            <td>
+                                                                {record?.checkIn && record?.checkOut
+                                                                    ? (() => {
+                                                                        const [ih, im] = record.checkIn.split(':').map(Number)
+                                                                        const [oh, om] = record.checkOut.split(':').map(Number)
+                                                                        const minutes = (oh * 60 + om) - (ih * 60 + im)
+                                                                        return minutes >= 0
+                                                                            ? `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+                                                                            : '--'
+                                                                    })()
+                                                                    : record?.checkIn ? 'In Progress' : '--'}
+                                                            </td>
+                                                            <td>
+                                                                <span className={`staff-attendance-status ${(record?.status || 'Not Checked In').toLowerCase().replaceAll(' ', '-')}`}>
+                                                                    {record?.status || 'Not Checked In'}
                                                                 </span>
-                                                            ) : (
+                                                            </td>
+                                                            <td>
                                                                 <button
                                                                     type="button"
                                                                     className="staff-attendance-action"
-                                                                    onClick={() => handleAttendanceAction({
-                                                                        id: record.staffId,
-                                                                        name: record.name,
-                                                                        department: record.department,
-                                                                    })}
+                                                                    onClick={() => handleAttendanceAction(staff)}
+                                                                    disabled={!!record?.checkOut}
                                                                 >
-                                                                    {record.checkOut
+                                                                    {record?.checkOut
                                                                         ? 'Completed'
-                                                                        : record.checkIn
+                                                                        : record?.checkIn
                                                                             ? 'Check Out'
                                                                             : 'Check In'}
                                                                 </button>
-                                                            )}
-                                                        </td>
-                                                    </tr>
-                                                ))
+                                                            </td>
+                                                        </tr>
+                                                    )
+                                                })
                                             ) : (
                                                 <tr>
-                                                    <td colSpan="6" className="staff-attendance-empty">
-                                                        No attendance records found.
+                                                    <td colSpan="7" className="staff-attendance-empty">
+                                                        No staff members found.
                                                     </td>
                                                 </tr>
                                             )}
                                         </tbody>
+
                                     </table>
                                 </div>
                             </div>
@@ -1421,7 +1590,7 @@ function StaffReports() {
                                         <select
                                             value={leaveForm.staffName}
                                             onChange={e => {
-                                                const selected = [...staffMembers, ...registeredStaff]
+                                                const selected = registeredStaff
                                                     .find(s => s.name === e.target.value)
 
                                                 setLeaveForm(prev => ({
@@ -1433,7 +1602,7 @@ function StaffReports() {
                                             required
                                         >
                                             <option value="">Select Staff Member</option>
-                                            {[...staffMembers, ...registeredStaff].map((staff, index) => (
+                                            {registeredStaff.map((staff, index) => (
                                                 <option key={`${staff.id}-${index}`} value={staff.name}>
                                                     {staff.name}
                                                 </option>
@@ -1520,33 +1689,39 @@ function StaffReports() {
 
                 <div className="staff-sidebar-column">
 
-                    <div className="staff-profile-card">
-                        <span className="staff-profile-avatar">MW</span>
+                    {selectedStaff ? (
+                        <div className="staff-profile-card">
+                            <span className="staff-profile-avatar">
+                                {selectedStaff.initials}
+                            </span>
 
-                        <h3>Marcus Webb</h3>
-                        <span className="staff-active-label">ACTIVE</span>
+                            <h3>{selectedStaff.name}</h3>
+                            <span className="staff-active-label">
+                                {selectedStaff.status}
+                            </span>
 
-                        <p>ICU Lead Charge Nurse • #EMP-88214</p>
+                            <p>{selectedStaff.role} • {selectedStaff.department}</p>
 
-                        <div className="profile-details">
-                            <div><span>License / Registry</span><b>RN-CA-892109</b></div>
-                            <div><span>Expires / Re-cert</span><b>Nov 28, 2026</b></div>
-                            <div><span>Email</span><b>m.webb@hospital.lk</b></div>
-                            <div><span>Pager / Hospital Ext.</span><b>Pager #802</b></div>
+                            <div className="profile-details">
+                                <div>
+                                    <span>Staff ID</span>
+                                    <b>{selectedStaff.id}</b>
+                                </div>
+                                <div>
+                                    <span>Email</span>
+                                    <b>{selectedStaff.email || 'Not Available'}</b>
+                                </div>
+                                <div>
+                                    <span>Phone</span>
+                                    <b>{selectedStaff.phone || 'Not Available'}</b>
+                                </div>
+                            </div>
                         </div>
-
-                        <div className="profile-tags">
-                            <span>ICU Floor 3 West</span>
-                            <span>Shift A Lead</span>
-                            <span>ACLS & BLS Certified</span>
+                    ) : (
+                        <div className="staff-profile-card">
+                            <p>Select a staff member to view profile.</p>
                         </div>
-
-                        <h4>This Week's Logged Hours</h4>
-                        <div className="staff-progress">
-                            <span style={{ width: '96%' }}></span>
-                        </div>
-                        <p>42.5 hrs / 40.0 Regular</p>
-                    </div>
+                    )}
 
                     <div className="staff-requests-card">
                         <h3>Shift Swaps & Leaves</h3>
