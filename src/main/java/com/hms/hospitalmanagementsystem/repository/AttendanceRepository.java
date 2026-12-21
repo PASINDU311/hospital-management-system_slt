@@ -1,6 +1,6 @@
-package com.hms.hospital_management_system.repository;
+package com.hms.hospitalmanagementsystem.repository;
 
-import com.hms.hospital_management_system.entity.Attendance;
+import com.hms.hospitalmanagementsystem.entity.Attendance;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDate;

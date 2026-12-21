@@ -1,7 +1,7 @@
-package com.hms.hospital_management_system.service;
+package com.hms.hospitalmanagementsystem.service;
 
-import com.hms.hospital_management_system.entity.Attendance;
-import com.hms.hospital_management_system.repository.AttendanceRepository;
+import com.hms.hospitalmanagementsystem.entity.Attendance;
+import com.hms.hospitalmanagementsystem.repository.AttendanceRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;

@@ -1,7 +1,7 @@
-package com.hms.hospital_management_system.controller;
+package com.hms.hospitalmanagementsystem.controller;
 
-import com.hms.hospital_management_system.entity.Attendance;
-import com.hms.hospital_management_system.service.AttendanceService;
+import com.hms.hospitalmanagementsystem.entity.Attendance;
+import com.hms.hospitalmanagementsystem.service.AttendanceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

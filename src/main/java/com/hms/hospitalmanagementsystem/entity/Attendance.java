@@ -1,4 +1,4 @@
-package com.hms.hospital_management_system.entity;
+package com.hms.hospitalmanagementsystem.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDate;
