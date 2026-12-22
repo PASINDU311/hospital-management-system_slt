@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import './SettingsSecurity.css'
 
 function SettingsSecurity() {
@@ -9,14 +9,31 @@ function SettingsSecurity() {
     const [roleFilter, setRoleFilter] = useState('All Security Roles')
     const [statusFilter, setStatusFilter] = useState('All Statuses')
 
-    const [users, setUsers] = useState([
-        { id: 1, name: 'Dr. Sarah Jenkins, MD', email: 'sarah.jenkins@hospital.lk', department: 'Surgery', role: 'Attending Physician', mfa: 'Hardware Key', lastLogin: 'Just now', status: 'Active' },
-        { id: 2, name: 'Marcus Webb, BSN, RN', email: 'marcus.webb@hospital.lk', department: 'ICU', role: 'Inpatient Nurse Admin', mfa: 'Biometric Mobile App', lastLogin: '18m ago', status: 'Active' },
-        { id: 3, name: 'James Wilson, PharmD', email: 'james.wilson@hospital.lk', department: 'Pharmacy', role: 'Pharmacist Dispenser', mfa: 'Hardware Key', lastLogin: '1h ago', status: 'Active' },
-        { id: 4, name: 'Priya Nair, MS, MLS', email: 'priya.nair@hospital.lk', department: 'Laboratory', role: 'Laboratory Specialist', mfa: 'SMS Authenticator', lastLogin: '3h ago', status: 'Active' },
-        { id: 5, name: 'Eleanor Vance', email: 'eleanor.vance@hospital.lk', department: 'Billing', role: 'Revenue Specialist', mfa: 'SMS Authenticator', lastLogin: 'Yesterday', status: 'Active' },
-        { id: 6, name: 'Dr. Aris Thorne', email: 'aris.thorne@hospital.lk', department: 'Cardiology', role: 'Resident Physician', mfa: 'Pending Setup', lastLogin: 'Oct 22, 2026', status: 'MFA Required' },
-    ])
+    const [users, setUsers] = useState([])
+
+    useEffect(() => {
+        fetch('http://localhost:8080/api/system-users')
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Failed to fetch users')
+                }
+                return response.json()
+            })
+            .then(data => {
+                const formattedUsers = data.map(user => ({
+                    ...user,
+                    name: user.fullName,
+                    role: user.assignedRole,
+                    mfa: user.mfaMethod
+                }))
+
+                setUsers(formattedUsers)
+                setSelectedUser(formattedUsers[0] || null)
+            })
+            .catch(error => {
+                console.error('Error fetching system users:', error)
+            })
+    }, [])
 
     const [auditLogs, setAuditLogs] = useState([
         {
@@ -61,7 +78,7 @@ function SettingsSecurity() {
 
     const [policyMessage, setPolicyMessage] = useState('')
 
-    const [selectedUser, setSelectedUser] = useState(users[1])
+    const [selectedUser, setSelectedUser] = useState(null)
     const [showUserModal, setShowUserModal] = useState(false)
     const [showEditModal, setShowEditModal] = useState(false)
     const [editUser, setEditUser] = useState(null)
@@ -102,41 +119,61 @@ function SettingsSecurity() {
         filteredUsers[0] ||
         null
 
-    const handleAddUser = (e) => {
+    const handleAddUser = async (e) => {
         e.preventDefault()
 
-        const user = {
-            id: Date.now(),
-            ...newUser,
-            mfa: 'Pending Setup',
+        const userData = {
+            fullName: newUser.name,
+            email: newUser.email,
+            department: newUser.department,
+            assignedRole: newUser.role,
+            mfaMethod: 'Pending Setup',
             lastLogin: 'Never',
             status: 'Active'
         }
 
-        setUsers(previous => [...previous, user])
-        setAuditLogs(previous => [
-            {
-                id: Date.now(),
-                action: 'User Created',
-                user: user.name,
-                details: `New account created for ${user.email}`,
-                time: new Date().toLocaleString(),
-                status: 'Success'
-            },
-            ...previous
-        ])
-        setSelectedUser(user)
-        setNewUser({
-            name: '',
-            email: '',
-            department: 'Surgery',
-            role: 'Doctor',
-            employeeId: '',
-            jobTitle: '',
-            phone: '',
-            setupMethod: 'Email Invitation'
-        })
-        setShowUserModal(false)
+        try {
+            const response = await fetch('http://localhost:8080/api/system-users', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(userData)
+            })
+
+            if (!response.ok) {
+                throw new Error('Failed to create user')
+            }
+
+            const savedUser = await response.json()
+
+            const formattedUser = {
+                ...savedUser,
+                name: savedUser.fullName,
+                role: savedUser.assignedRole,
+                mfa: savedUser.mfaMethod
+            }
+
+            setUsers(previous => [...previous, formattedUser])
+            setSelectedUser(formattedUser)
+
+            setNewUser({
+                name: '',
+                email: '',
+                department: 'Surgery',
+                role: 'Doctor',
+                employeeId: '',
+                jobTitle: '',
+                phone: '',
+                setupMethod: 'Email Invitation'
+            })
+
+            setShowUserModal(false)
+
+        } catch (error) {
+            console.error('Error creating user:', error)
+            alert('Unable to create user. Please check the email or backend connection.')
+        }
     }
 
     const handleEditUser = (user) => {
@@ -144,35 +181,63 @@ function SettingsSecurity() {
         setShowEditModal(true)
     }
 
-    const handleUpdateUser = (e) => {
+    const handleUpdateUser = async (e) => {
         e.preventDefault()
 
         if (!editUser) return
 
-        setUsers(previous =>
-            previous.map(user =>
-                user.id === editUser.id ? editUser : user
+        const userData = {
+            fullName: editUser.name,
+            email: editUser.email,
+            department: editUser.department,
+            assignedRole: editUser.role,
+            mfaMethod: editUser.mfa,
+            lastLogin: editUser.lastLogin,
+            status: editUser.status
+        }
+
+        try {
+            const response = await fetch(
+                `http://localhost:8080/api/system-users/${editUser.id}`,
+                {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(userData)
+                }
             )
-        )
 
-        setAuditLogs(previous => [
-            {
-                id: Date.now(),
-                action: 'User Updated',
-                user: editUser.name,
-                details: `User account details updated for ${editUser.email}`,
-                time: new Date().toLocaleString(),
-                status: 'Success'
-            },
-            ...previous
-        ])
+            if (!response.ok) {
+                throw new Error('Failed to update user')
+            }
 
-        setSelectedUser(editUser)
-        setShowEditModal(false)
-        setEditUser(null)
+            const updatedUser = await response.json()
+
+            const formattedUser = {
+                ...updatedUser,
+                name: updatedUser.fullName,
+                role: updatedUser.assignedRole,
+                mfa: updatedUser.mfaMethod
+            }
+
+            setUsers(previous =>
+                previous.map(user =>
+                    user.id === formattedUser.id ? formattedUser : user
+                )
+            )
+
+            setSelectedUser(formattedUser)
+            setShowEditModal(false)
+            setEditUser(null)
+
+        } catch (error) {
+            console.error('Error updating user:', error)
+            alert('Unable to update user.')
+        }
     }
 
-    const handleDeleteUser = (id) => {
+    const handleDeleteUser = async (id) => {
         const targetUser = users.find(user => user.id === id)
 
         if (!targetUser) return
@@ -183,25 +248,30 @@ function SettingsSecurity() {
 
         if (!confirmDelete) return
 
-        setUsers(previous =>
-            previous.filter(user => user.id !== id)
-        )
+        try {
+            const response = await fetch(
+                `http://localhost:8080/api/system-users/${id}`,
+                {
+                    method: 'DELETE'
+                }
+            )
 
-        setSelectedUser(previous =>
-            previous?.id === id ? null : previous
-        )
+            if (!response.ok) {
+                throw new Error('Failed to delete user')
+            }
 
-        setAuditLogs(previous => [
-            {
-                id: Date.now(),
-                action: 'User Deleted',
-                user: targetUser.name,
-                details: `User account deleted: ${targetUser.email}`,
-                time: new Date().toLocaleString(),
-                status: 'Success'
-            },
-            ...previous
-        ])
+            setUsers(previous =>
+                previous.filter(user => user.id !== id)
+            )
+
+            setSelectedUser(previous =>
+                previous?.id === id ? null : previous
+            )
+
+        } catch (error) {
+            console.error('Error deleting user:', error)
+            alert('Unable to delete user.')
+        }
     }
 
     
@@ -242,7 +312,7 @@ function SettingsSecurity() {
     }
 
 
-    const handleSuspendUser = (id) => {
+    const handleSuspendUser = async (id) => {
         const targetUser = users.find(user => user.id === id)
 
         if (!targetUser) return
@@ -250,33 +320,55 @@ function SettingsSecurity() {
         const newStatus =
             targetUser.status === 'Suspended' ? 'Active' : 'Suspended'
 
-        setUsers(previous =>
-            previous.map(user =>
-                user.id === id
-                    ? { ...user, status: newStatus }
-                    : user
+        const userData = {
+            fullName: targetUser.name,
+            email: targetUser.email,
+            department: targetUser.department,
+            assignedRole: targetUser.role,
+            mfaMethod: targetUser.mfa,
+            lastLogin: targetUser.lastLogin,
+            status: newStatus
+        }
+
+        try {
+            const response = await fetch(
+                `http://localhost:8080/api/system-users/${id}`,
+                {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(userData)
+                }
             )
-        )
 
-        setSelectedUser(previous =>
-            previous?.id === id
-                ? { ...previous, status: newStatus }
-                : previous
-        )
+            if (!response.ok) {
+                throw new Error('Failed to update user status')
+            }
 
-        setAuditLogs(previous => [
-            {
-                id: Date.now(),
-                action: newStatus === 'Suspended'
-                    ? 'User Suspended'
-                    : 'User Reactivated',
-                user: targetUser.name,
-                details: `Account status changed to ${newStatus}`,
-                time: new Date().toLocaleString(),
-                status: 'Success'
-            },
-            ...previous
-        ])
+            const updatedUser = await response.json()
+
+            const formattedUser = {
+                ...updatedUser,
+                name: updatedUser.fullName,
+                role: updatedUser.assignedRole,
+                mfa: updatedUser.mfaMethod
+            }
+
+            setUsers(previous =>
+                previous.map(user =>
+                    user.id === id ? formattedUser : user
+                )
+            )
+
+            setSelectedUser(previous =>
+                previous?.id === id ? formattedUser : previous
+            )
+
+        } catch (error) {
+            console.error('Error changing user status:', error)
+            alert('Unable to change user status.')
+        }
     }
 
     const handleResetPassword = () => {
