@@ -20,6 +20,14 @@ public class SystemUser {
 
     private String department;
 
+    private String employeeId;
+
+    private String jobTitle;
+
+    private String phone;
+
+    private String setupMethod;
+
     private String assignedRole;
 
     private String mfaMethod;

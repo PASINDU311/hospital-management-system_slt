@@ -38,6 +38,10 @@ public class SystemUserService {
         user.setFullName(updatedUser.getFullName());
         user.setEmail(updatedUser.getEmail());
         user.setDepartment(updatedUser.getDepartment());
+        user.setEmployeeId(updatedUser.getEmployeeId());
+        user.setJobTitle(updatedUser.getJobTitle());
+        user.setPhone(updatedUser.getPhone());
+        user.setSetupMethod(updatedUser.getSetupMethod());
         user.setAssignedRole(updatedUser.getAssignedRole());
         user.setMfaMethod(updatedUser.getMfaMethod());
         user.setLastLogin(updatedUser.getLastLogin());

@@ -3,6 +3,9 @@ package com.hms.hospitalmanagementsystem.service;
 
 import com.hms.hospitalmanagementsystem.entity.Doctor;
 import com.hms.hospitalmanagementsystem.repository.DoctorRepository;
+import com.hms.hospitalmanagementsystem.entity.SystemUser;
+import com.hms.hospitalmanagementsystem.repository.SystemUserRepository;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -11,9 +14,13 @@ import java.util.List;
 public class DoctorService {
 
     private final DoctorRepository doctorRepository;
+    private final SystemUserRepository systemUserRepository;
 
-    public DoctorService(DoctorRepository doctorRepository) {
+    public DoctorService(
+            DoctorRepository doctorRepository,
+            SystemUserRepository systemUserRepository) {
         this.doctorRepository = doctorRepository;
+        this.systemUserRepository = systemUserRepository;
     }
 
     public List<Doctor> getAllDoctors() {
@@ -25,7 +32,9 @@ public class DoctorService {
                 .orElseThrow(() ->
                         new RuntimeException("Doctor not found with ID: " + id));
     }
+    
 
+    @Transactional
     public Doctor createDoctor(Doctor doctor) {
 
         if (doctorRepository.existsByEmail(doctor.getEmail())) {
@@ -36,7 +45,31 @@ public class DoctorService {
             throw new RuntimeException("License number already exists.");
         }
 
-        return doctorRepository.save(doctor);
+        if (systemUserRepository.existsByEmail(doctor.getEmail())) {
+            throw new RuntimeException(
+                    "A system user already exists with this email."
+            );
+        }
+
+        Doctor savedDoctor = doctorRepository.save(doctor);
+
+        // Automatically create System User
+        SystemUser systemUser = new SystemUser();
+
+        systemUser.setFullName(
+                doctor.getFirstName() + " " + doctor.getLastName()
+        );
+        systemUser.setEmail(doctor.getEmail());
+        systemUser.setDepartment(doctor.getDepartment());
+        systemUser.setPhone(doctor.getPhone());
+        systemUser.setJobTitle(doctor.getSpecialization());
+        systemUser.setAssignedRole("Doctor");
+        systemUser.setStatus("Active");
+        systemUser.setMfaMethod("Pending Setup");
+
+        systemUserRepository.save(systemUser);
+
+        return savedDoctor;
     }
 
     public Doctor updateDoctor(Long id, Doctor updatedDoctor) {
