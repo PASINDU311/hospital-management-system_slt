@@ -1,0 +1,134 @@
+.reschedule-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.65);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    padding: 20px;
+}
+
+.reschedule-modal {
+    width: 100%;
+    max-width: 550px;
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.reschedule-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 22px;
+}
+
+.reschedule-modal-header span {
+    color: #0d9488;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.reschedule-modal-header h2 {
+    margin: 8px 0;
+    color: #172033;
+    font-size: 23px;
+}
+
+.reschedule-modal-header p {
+    color: #64748b;
+    margin: 0;
+    font-size: 13px;
+}
+
+.reschedule-modal-header button {
+    border: none;
+    background: #f1f5f9;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    font-size: 24px;
+    cursor: pointer;
+    color: #475569;
+}
+
+.reschedule-patient-info {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 22px;
+}
+
+.reschedule-patient-info p {
+    margin: 7px 0;
+    font-size: 13px;
+    color: #475569;
+}
+
+.reschedule-form-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.reschedule-form-fields label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+}
+
+.reschedule-form-fields input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+}
+
+.reschedule-form-fields input:focus {
+    border-color: #0d9488;
+    box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.1);
+}
+
+.reschedule-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 28px;
+}
+
+.reschedule-modal-actions button {
+    padding: 11px 18px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+}
+
+.reschedule-modal-actions button:first-child {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.reschedule-modal-actions button:last-child {
+    background: #0d9488;
+    color: #ffffff;
+}
+
+@media (max-width: 550px) {
+    .reschedule-form-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .reschedule-modal {
+        padding: 20px;
+    }
+}
