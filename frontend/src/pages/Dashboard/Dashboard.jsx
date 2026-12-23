@@ -11,6 +11,32 @@ function Icon({ children }) {
 
 function Dashboard() {
 
+  const exportAppointments = () => {
+      const headers = ['Patient Name', 'Doctor', 'Department', 'Time', 'Status']
+
+      const rows = appointments.map(p => [
+          p.patient?.name || 'Unknown Patient',
+          `Dr. ${p.doctor?.firstName || ''} ${p.doctor?.lastName || ''}`,
+          p.doctor?.department || 'N/A',
+          p.appointmentTime || 'N/A',
+          p.status || 'Confirmed'
+      ])
+
+      const csv = [headers, ...rows]
+          .map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(','))
+          .join('\n')
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+
+      link.href = url
+      link.download = 'appointments.csv'
+      link.click()
+
+      URL.revokeObjectURL(url)
+  }
+
   const [totalPatients, setTotalPatients] = useState(0)
   const [todayAppointments, setTodayAppointments] = useState(0)
   const [totalDoctors, setTotalDoctors] = useState(0)
@@ -18,6 +44,9 @@ function Dashboard() {
   const [beds, setBeds] = useState([])
   const [appointments, setAppointments] = useState([])
   const [todayRevenue, setTodayRevenue] = useState(0)
+  const [admissions, setAdmissions] = useState([])
+  const [payments, setPayments] = useState([])
+  const [activeTab, setActiveTab] = useState('all')
 
   useEffect(() => {
       fetch('http://localhost:8080/api/payments')
@@ -28,7 +57,9 @@ function Dashboard() {
               return response.json()
           })
           .then(data => {
-              const now = new Date()
+            setPayments(data)
+
+            const now = new Date()
               const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 
               const revenue = data
@@ -121,6 +152,56 @@ function Dashboard() {
           })
     }, [])
 
+    useEffect(() => {
+        fetch('http://localhost:8080/api/admissions')
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Failed to fetch admissions')
+                }
+                return response.json()
+            })
+            .then(data => {
+                setAdmissions(data)
+            })
+            .catch(error => {
+                console.error('Error fetching admissions:', error)
+            })
+    }, [])
+
+    const weeklyAdmissions = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, index) => {
+        const today = new Date()
+        const monday = new Date(today)
+        monday.setDate(today.getDate() - ((today.getDay() + 6) % 7))
+
+        const targetDate = new Date(monday)
+        targetDate.setDate(monday.getDate() + index)
+
+        const dateString = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`
+
+        const count = admissions.filter(
+            admission => admission.admissionDate === dateString
+        ).length
+
+        return { d: day, a: count }
+    })
+
+    const weeklyRevenue = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, index) => {
+        const today = new Date()
+        const monday = new Date(today)
+        monday.setDate(today.getDate() - ((today.getDay() + 6) % 7))
+
+        const targetDate = new Date(monday)
+        targetDate.setDate(monday.getDate() + index)
+
+        const dateString = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`
+
+        const amount = payments
+            .filter(payment => payment.paymentDate?.startsWith(dateString))
+            .reduce((sum, payment) => sum + Number(payment.amount || 0), 0)
+
+        return { d: day, amount }
+    })
+
     const totalBedCount = beds.length
 
     const occupiedBedCount = beds.filter(
@@ -139,6 +220,16 @@ function Dashboard() {
       p => p.status?.toLowerCase() === 'pending'
     ).length
 
+    const filteredAppointments = appointments.filter(p => {
+        const status = p.status?.toLowerCase()
+
+        if (activeTab === 'consultation') return status === 'in consultation'
+        if (activeTab === 'pending') return status === 'pending'
+        if (activeTab === 'completed') return status === 'completed'
+
+        return true
+    })
+
     return (
     <main id="overview" className="dashboard">
       <section className="kpi-grid">
@@ -147,7 +238,10 @@ function Dashboard() {
             <div><label>TOTAL PATIENTS</label><strong>{totalPatients.toLocaleString()}</strong></div>
             <span className="kpi-icon navy"><Icon>groups</Icon></span>
           </div>
-          <div className="kpi-foot positive"><Icon>trending_up</Icon> +8.4% <span>vs last month</span></div>
+          <div className="kpi-foot">
+              <Icon>groups</Icon>
+              <span>Total registered patients</span>
+          </div>
         </article>
 
         <article className="kpi-card accent-teal">
@@ -155,7 +249,11 @@ function Dashboard() {
             <div><label>TODAY'S APPOINTMENTS</label><strong>{todayAppointments}</strong></div>
             <span className="kpi-icon teal"><Icon>calendar_today</Icon></span>
           </div>
-          <div className="mini-stats"><span>DONE <b>84</b></span><span>IN-CONSULT <b>38</b></span><span>PENDING <b>26</b></span></div>
+          <div className="mini-stats">
+            <span>DONE <b>{completedCount}</b></span>
+            <span>IN-CONSULT <b>{inConsultationCount}</b></span>
+            <span>PENDING <b>{pendingCount}</b></span>
+        </div>
         </article>
 
         <article className="kpi-card accent-blue">
@@ -163,7 +261,10 @@ function Dashboard() {
             <div><label>DOCTORS ON-DUTY</label><strong>{totalDoctors}</strong></div>
             <span className="kpi-icon blue"><Icon>stethoscope</Icon></span>
           </div>
-          <div className="kpi-foot"><span className="green-dot" /> 8 Wings Active <span className="right-note">6 on standby</span></div>
+          <div className="kpi-foot">
+              <span className="green-dot" />
+              <span>Total registered doctors</span>
+          </div>
         </article>
 
         <article className="kpi-card accent-aqua">
@@ -176,7 +277,10 @@ function Dashboard() {
                                               </strong></div>
             <span className="kpi-icon aqua"><Icon>payments</Icon></span>
           </div>
-          <div className="kpi-foot positive"><Icon>trending_up</Icon> +12.3% <span>payments cleared today</span></div>
+          <div className="kpi-foot">
+              <Icon>payments</Icon>
+              <span>Payments received today</span>
+          </div>
         </article>
       </section>
 
@@ -188,33 +292,49 @@ function Dashboard() {
                 <div className="heading-with-dot"><span className="live-dot" /><h2>Appointment Schedule &amp; Live Queue</h2></div>
                 <p>Consultation schedule, patient records and triage tracking.</p>
               </div>
-              <div className="panel-actions"><button><Icon>filter_list</Icon>Filter</button><button><Icon>download</Icon>Export</button></div>
+              <div className="panel-actions"><button onClick={() => setActiveTab('pending')}>
+    <Icon>filter_list</Icon>Filter
+</button><button onClick={exportAppointments}>
+    <Icon>download</Icon>Export
+</button></div>
             </div>
 
             <div className="queue-tabs">
-              <button className="active">
-                All Appointments ({appointments.length})
+              <button
+                  className={activeTab === 'all' ? 'active' : ''}
+                  onClick={() => setActiveTab('all')}
+              >
+                  All Appointments ({appointments.length})
               </button>
 
-              <button>
-                In Consultation ({inConsultationCount})
+              <button
+                  className={activeTab === 'consultation' ? 'active' : ''}
+                  onClick={() => setActiveTab('consultation')}
+              >
+                  In Consultation ({inConsultationCount})
               </button>
 
-              <button>
-                Lab Pending ({pendingCount})
+              <button
+                  className={activeTab === 'pending' ? 'active' : ''}
+                  onClick={() => setActiveTab('pending')}
+              >
+                  Lab Pending ({pendingCount})
               </button>
 
-              <button>
-                Completed ({completedCount})
+              <button
+                  className={activeTab === 'completed' ? 'active' : ''}
+                  onClick={() => setActiveTab('completed')}
+              >
+                  Completed ({completedCount})
               </button>
-            </div>
+          </div>
 
             <div className="table-scroll">
               <table className="queue-table">
                 <thead><tr><th>Patient Information</th><th>Physician &amp; Dept</th><th>Time Slot</th><th>Clinical Status</th><th>Actions</th></tr></thead>
 
                 <tbody>
-                  {appointments.map((p) => {
+                  {filteredAppointments.map((p) => {
                     const patient = p.patient
                     const doctor = p.doctor
 
@@ -272,29 +392,44 @@ function Dashboard() {
               <div><h2>Departmental Inflow &amp; Admission Overview</h2><p>Weekly admissions and hospital revenue summary</p></div>
               <span className="period-pill">This week⌄</span>
             </div>
-            <div className="chart-legend"><span><i className="legend-navy" /> Admissions</span><span><i className="legend-teal" /> Revenue (Rs. '000)</span><span><i className="legend-line" /> Capacity trend</span></div>
+            <div className="chart-legend"><span><i className="legend-navy" /> Admissions</span><span><i className="legend-teal" /> Revenue (Rs. 1,000 units)</span></div>
             <div className="bar-chart">
-              {[{d:'Mon',a:66,r:53},{d:'Tue',a:78,r:68},{d:'Wed',a:88,r:82},{d:'Thu',a:60,r:56},{d:'Fri',a:72,r:64},{d:'Sat',a:46,r:39},{d:'Sun',a:34,r:28}].map((v) => (
-                <div className="bar-group" key={v.d}><div className="bars"><i style={{height:`${v.a}%`}}/><i style={{height:`${v.r}%`}}/></div><small>{v.d}</small></div>
+              {weeklyAdmissions.map((v) => (
+                <div className="bar-group" key={v.d}><div className="bars"><i style={{
+    height: `${v.a > 0 ? Math.max((v.a / Math.max(...weeklyAdmissions.map(item => item.a), 1)) * 100, 3) : 0}%`
+}}/><i style={{
+                                                                                height: `${(weeklyRevenue.find(item => item.d === v.d)?.amount || 0) > 0
+    ? Math.max(Math.min((weeklyRevenue.find(item => item.d === v.d)?.amount || 0) / 1000, 100), 3)
+    : 0}%`
+                                                                            }}/></div><small>{v.d}</small></div>
               ))}
             </div>
             <div className="chart-summary">
-              <div><Icon>bed</Icon><span>General Ward Inflow<b>142 Inpatients</b></span></div>
-              <div><Icon>emergency</Icon><span>Emergency Triage<b>36 Incoming / Shift</b></span></div>
-              <div><Icon>receipt</Icon><span>Average Patient Bill<b>Rs. 8,679.00</b></span></div>
+              <div><Icon>bed</Icon><span>General Ward Inflow<b>{admissions.filter(a => a.status === 'ADMITTED').length} Inpatients</b></span></div>
+              <div><Icon>emergency</Icon><span>Emergency Triage<b>{appointments.filter(a => a.status?.toLowerCase() === 'pending').length} Pending</b></span></div>
+              <div><Icon>receipt</Icon><span>Average Payment per Registered Patient<b>
+    Rs. {totalPatients > 0
+        ? (payments.reduce((sum, p) => sum + Number(p.amount || 0), 0) / totalPatients).toFixed(2)
+        : '0.00'}
+</b></span></div>
             </div>
           </article>
         </div>
 
         <div className="right-column">
           <article className="panel alerts-panel">
-            <div className="alerts-heading"><div><span className="live-dot red-dot" /><h2>Critical Hospital Alerts</h2></div><b>3 STAT</b></div>
-            <div className="alert-list">
-              <div className="alert-card critical"><div className="alert-meta">STAT LAB REQUEST <small>12m ago</small></div><b>Urgent laboratory result review</b><p>Patient record • ICU</p><button>Acknowledge</button></div>
-              <div className="alert-card pharmacy"><div className="alert-meta">PHARMACY STOCK LOW <small>28m ago</small></div><b>Medicine stock below threshold</b><p>Pharmacy inventory alert</p><button>Review stock</button></div>
-              <div className="alert-card surgery"><div className="alert-meta">INPATIENT UPDATE <small>14:30 Today</small></div><b>Ward admission requires preparation</b><p>Inpatient management</p><button>View details</button></div>
+            <div className="alerts-heading">
+                <div>
+                    <span className="live-dot red-dot" />
+                    <h2>Critical Hospital Alerts</h2>
+                </div>
+                <b>0 STAT</b>
             </div>
-          </article>
+
+            <div className="alert-list">
+                <p>No critical alerts available.</p>
+            </div>
+        </article>
 
           <article className="panel occupancy-panel">
             <div className="panel-heading"><div><h2>Ward &amp; Bed Occupancy</h2><p>Capacity utilization across facility</p></div><b className="occupancy-total">
@@ -325,16 +460,26 @@ function Dashboard() {
                 )
             })}
             </div>
-            <div className="beds-cleared"><Icon>meeting_room</Icon><span>Beds Cleared Today: <b>18</b></span><a href="#billing">View wards →</a></div>
+            <div className="beds-cleared"><Icon>meeting_room</Icon><span>
+    Beds Available: <b>{beds.filter(bed => bed.status === 'AVAILABLE').length}</b>
+</span><a href="/wards">View wards →</a></div>
           </article>
 
           <article className="panel operations-panel">
             <h2>Immediate Operations</h2>
             <div className="operations-grid">
-              <button className="op-primary"><Icon>person_add</Icon><b>Register Patient</b><small>Create patient record</small></button>
-              <button className="op-teal"><Icon>add_alarm</Icon><b>Book Appointment</b><small>Schedule consultation</small></button>
-              <button><Icon>receipt_long</Icon><b>Billing / Invoice</b><small>Generate patient bill</small></button>
-              <button><Icon>airline_seat_flat</Icon><b>Admit to Ward</b><small>Assign room &amp; bed</small></button>
+              <button
+    className="op-primary"
+    onClick={() => window.location.href = '/patients'}
+><Icon>person_add</Icon><b>Register Patient</b><small>Create patient record</small></button>
+              <button
+    className="op-teal"
+    onClick={() => window.location.href = '/appointments'}
+><Icon>add_alarm</Icon><b>Book Appointment</b><small>Schedule consultation</small></button>
+              <button onClick={() => window.location.href = '/billing'}>
+    <Icon>receipt_long</Icon><b>Billing / Invoice</b><small>Generate patient bill</small></button>
+              <button onClick={() => window.location.href = '/admissions'}>
+    <Icon>airline_seat_flat</Icon><b>Admit to Ward</b><small>Assign room &amp; bed</small></button>
             </div>
           </article>
         </div>
