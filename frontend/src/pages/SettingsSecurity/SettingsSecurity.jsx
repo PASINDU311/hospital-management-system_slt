@@ -295,6 +295,13 @@ function SettingsSecurity() {
                 previous.filter(user => user.id !== id)
             )
 
+            await saveAuditLog({
+                action: 'User Deleted',
+                username: 'Admin User',
+                details: `User account deleted: ${targetUser.fullName}`,
+                status: 'Success'
+            })
+
             setSelectedUser(previous =>
                 previous?.id === id ? null : previous
             )
@@ -306,7 +313,7 @@ function SettingsSecurity() {
     }
 
     
-    const handleSavePolicies = () => {
+    const handleSavePolicies = async () => {
         if (
             !Number.isInteger(securityPolicies.sessionTimeout) ||
             securityPolicies.sessionTimeout < 5 ||
@@ -326,20 +333,14 @@ function SettingsSecurity() {
         }
 
         setSavedPolicies({ ...securityPolicies })
-
         setPolicyMessage('Security policies saved successfully!')
 
-        setAuditLogs(previous => [
-            {
-                id: Date.now(),
-                action: 'Security Policies Updated',
-                user: 'Admin User',
-                details: 'Hospital security policy settings were updated',
-                time: new Date().toLocaleString(),
-                status: 'Success'
-            },
-            ...previous
-        ])
+        await saveAuditLog({
+            action: 'Security Policies Updated',
+            username: 'Admin User',
+            details: 'Hospital security policy settings were updated',
+            status: 'Success'
+        })
     }
 
 
@@ -392,6 +393,15 @@ function SettingsSecurity() {
                 )
             )
 
+            await saveAuditLog({
+                action: newStatus === 'Suspended'
+                    ? 'User Suspended'
+                    : 'User Activated',
+                username: 'Admin User',
+                details: `User account ${newStatus.toLowerCase()}: ${targetUser.name}`,
+                status: 'Success'
+            })
+
             setSelectedUser(previous =>
                 previous?.id === id ? formattedUser : previous
             )
@@ -407,22 +417,44 @@ function SettingsSecurity() {
     }
 
     const handleExportUsers = () => {
-        const headers = ['Name', 'Email', 'Department', 'Role', 'MFA', 'Last Login', 'Status']
-        const rows = filteredUsers.map(user => [
-            user.name, user.email, user.department, user.role,
-            user.mfa, user.lastLogin, user.status
+        const headers = [
+            'ID',
+            'Action',
+            'Username',
+            'Details',
+            'Timestamp',
+            'Status'
+        ]
+
+        const rows = auditLogs.map(log => [
+            log.id,
+            log.action,
+            log.user,
+            log.details,
+            log.time,
+            log.status
         ])
 
         const csv = [headers, ...rows]
-            .map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(','))
+            .map(row =>
+                row.map(value =>
+                    `"${String(value ?? '').replace(/"/g, '""')}"`
+                ).join(',')
+            )
             .join('\n')
 
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+        const blob = new Blob(
+            ['\uFEFF' + csv],
+            { type: 'text/csv;charset=utf-8;' }
+        )
+
         const url = URL.createObjectURL(blob)
         const link = document.createElement('a')
+
         link.href = url
-        link.download = 'hospital-user-directory.csv'
+        link.download = 'hospital-audit-logs.csv'
         link.click()
+
         URL.revokeObjectURL(url)
     }
 
@@ -804,9 +836,7 @@ function SettingsSecurity() {
                     )}
 
 
-                    <p className="security-demo-note">
-                        Demo settings only. Actual authentication and security enforcement require backend integration.
-                    </p>
+                   
                 </div>
             )}
 
