@@ -31,4 +31,9 @@ public class PaymentController {
 
         return paymentService.getPaymentsByAdmission(admissionId);
     }
+
+    @GetMapping("/all")
+    public List<Payment> getAllPayments() {
+        return paymentService.getAllPayments();
+    }
 }

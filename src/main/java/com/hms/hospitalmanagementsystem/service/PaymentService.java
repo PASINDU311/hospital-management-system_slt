@@ -97,4 +97,8 @@ public class PaymentService {
 
         return paymentRepository.findByAdmissionId(admissionId);
     }
+
+    public List<Payment> getAllPayments() {
+        return paymentRepository.findAll();
+    }
 }

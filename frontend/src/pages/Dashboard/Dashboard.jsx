@@ -17,6 +17,30 @@ function Dashboard() {
   const [wards, setWards] = useState([])
   const [beds, setBeds] = useState([])
   const [appointments, setAppointments] = useState([])
+  const [todayRevenue, setTodayRevenue] = useState(0)
+
+  useEffect(() => {
+      fetch('http://localhost:8080/api/payments')
+          .then(response => {
+              if (!response.ok) {
+                  throw new Error('Failed to fetch payments')
+              }
+              return response.json()
+          })
+          .then(data => {
+              const now = new Date()
+              const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+
+              const revenue = data
+                  .filter(payment => payment.paymentDate?.startsWith(today))
+                  .reduce((total, payment) => total + Number(payment.amount || 0), 0)
+
+              setTodayRevenue(revenue)
+          })
+          .catch(error => {
+              console.error('Error fetching payments:', error)
+          })
+  }, [])
 
   useEffect(() => {
       fetch('http://localhost:8080/api/patients')
@@ -144,7 +168,12 @@ function Dashboard() {
 
         <article className="kpi-card accent-aqua">
           <div className="kpi-top">
-            <div><label>TODAY'S REVENUE</label><strong>Rs. 1.28M</strong></div>
+            <div><label>TODAY'S REVENUE</label><strong>
+                                                  Rs. {todayRevenue.toLocaleString('en-LK', {
+                                                      minimumFractionDigits: 2,
+                                                      maximumFractionDigits: 2
+                                                  })}
+                                              </strong></div>
             <span className="kpi-icon aqua"><Icon>payments</Icon></span>
           </div>
           <div className="kpi-foot positive"><Icon>trending_up</Icon> +12.3% <span>payments cleared today</span></div>
