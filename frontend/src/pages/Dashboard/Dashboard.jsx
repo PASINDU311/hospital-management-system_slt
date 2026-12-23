@@ -1,32 +1,126 @@
-
+import { useEffect, useState } from 'react'
 import './Dashboard.css'
 
-const appointments = [
-  { initials: 'NK', name: 'Nimal Kumara', age: '42y • Male', id: 'PT-9042', doctor: 'Dr. Perera', dept: 'Cardiology • Room 302', time: '10:30 AM', status: 'In Consultation', tone: 'teal' },
-  { initials: 'SF', name: 'Sanduni Fernando', age: '29y • Female', id: 'PT-8871', doctor: 'Dr. Silva', dept: 'Orthopedics • Room 114', time: '11:00 AM', status: 'Waiting in Lobby', tone: 'muted' },
-  { initials: 'JP', name: 'Janaka Peris', age: '64y • Male', id: 'PT-6520', doctor: 'Dr. Jayasinghe', dept: 'ICU / Cardiology', time: 'STAT Lab', status: 'Critical Lab Alert', tone: 'red' },
-  { initials: 'AM', name: 'Anjali Madushani', age: '34y • Female', id: 'PT-7391', doctor: 'Dr. Fernando', dept: 'Neurology • Room 408', time: '09:45 AM', status: 'Completed', tone: 'green' },
-  { initials: 'RK', name: 'Ruwan Kumara', age: '51y • Male', id: 'PT-8109', doctor: 'Dr. Perera', dept: 'General Surgery', time: '11:30 AM', status: 'Triaged / Pre-Op', tone: 'muted' },
-]
 
-const wards = [
-  { name: 'Intensive Care Unit (ICU)', pct: 92, count: '22/24', color: 'red' },
-  { name: 'Surgical Inpatient Ward', pct: 78, count: '39/50', color: 'navy' },
-  { name: 'General Medical Ward', pct: 64, count: '64/100', color: 'teal' },
-  { name: 'Private Rooms', pct: 85, count: '17/20', color: 'blue' },
-]
+
+
 
 function Icon({ children }) {
   return <span className="material-symbols-outlined">{children}</span>
 }
 
 function Dashboard() {
-  return (
+
+  const [totalPatients, setTotalPatients] = useState(0)
+  const [todayAppointments, setTodayAppointments] = useState(0)
+  const [totalDoctors, setTotalDoctors] = useState(0)
+  const [wards, setWards] = useState([])
+  const [beds, setBeds] = useState([])
+  const [appointments, setAppointments] = useState([])
+
+  useEffect(() => {
+      fetch('http://localhost:8080/api/patients')
+          .then(response => {
+              if (!response.ok) {
+                  throw new Error('Failed to fetch patients')
+              }
+              return response.json()
+          })
+          .then(data => {
+              setTotalPatients(data.length)
+          })
+          .catch(error => {
+              console.error('Error fetching patients:', error)
+          })
+  }, [])
+  useEffect(() => {
+      const today = new Date().toISOString().split('T')[0]
+
+      fetch(`http://localhost:8080/api/appointments/date/${today}`)
+          .then(response => {
+              if (!response.ok) {
+                  throw new Error('Failed to fetch appointments')
+              }
+              return response.json()
+          })
+          .then(data => {
+              setTodayAppointments(data.length)
+              setAppointments(data)
+          })
+          .catch(error => {
+              console.error('Error fetching appointments:', error)
+          })
+  }, [])
+  useEffect(() => {
+      fetch('http://localhost:8080/api/doctors')
+          .then(response => {
+              if (!response.ok) {
+                  throw new Error('Failed to fetch doctors')
+              }
+              return response.json()
+          })
+          .then(data => {
+              setTotalDoctors(data.length)
+          })
+          .catch(error => {
+              console.error('Error fetching doctors:', error)
+          })
+  }, [])
+  useEffect(() => {
+      fetch('http://localhost:8080/api/wards')
+          .then(response => {
+              if (!response.ok) {
+                  throw new Error('Failed to fetch wards')
+              }
+              return response.json()
+          })
+          .then(data => {
+              setWards(data)
+          })
+          .catch(error => {
+              console.error('Error fetching wards:', error)
+          })
+  }, [])
+  useEffect(() => {
+      fetch('http://localhost:8080/api/beds')
+          .then(response => {
+              if (!response.ok) {
+                  throw new Error('Failed to fetch beds')
+              }
+              return response.json()
+          })
+          .then(data => {
+              setBeds(data)
+          })
+          .catch(error => {
+              console.error('Error fetching beds:', error)
+          })
+    }, [])
+
+    const totalBedCount = beds.length
+
+    const occupiedBedCount = beds.filter(
+        bed => bed.status === 'OCCUPIED'
+    ).length
+
+    const completedCount = appointments.filter(
+      p => p.status?.toLowerCase() === 'completed'
+    ).length
+
+    const inConsultationCount = appointments.filter(
+      p => p.status?.toLowerCase() === 'in consultation'
+    ).length
+
+    const pendingCount = appointments.filter(
+      p => p.status?.toLowerCase() === 'pending'
+    ).length
+
+    return (
     <main id="overview" className="dashboard">
       <section className="kpi-grid">
         <article className="kpi-card accent-navy">
           <div className="kpi-top">
-            <div><label>TOTAL PATIENTS</label><strong>2,450</strong></div>
+            <div><label>TOTAL PATIENTS</label><strong>{totalPatients.toLocaleString()}</strong></div>
             <span className="kpi-icon navy"><Icon>groups</Icon></span>
           </div>
           <div className="kpi-foot positive"><Icon>trending_up</Icon> +8.4% <span>vs last month</span></div>
@@ -34,7 +128,7 @@ function Dashboard() {
 
         <article className="kpi-card accent-teal">
           <div className="kpi-top">
-            <div><label>TODAY'S APPOINTMENTS</label><strong>148</strong></div>
+            <div><label>TODAY'S APPOINTMENTS</label><strong>{todayAppointments}</strong></div>
             <span className="kpi-icon teal"><Icon>calendar_today</Icon></span>
           </div>
           <div className="mini-stats"><span>DONE <b>84</b></span><span>IN-CONSULT <b>38</b></span><span>PENDING <b>26</b></span></div>
@@ -42,7 +136,7 @@ function Dashboard() {
 
         <article className="kpi-card accent-blue">
           <div className="kpi-top">
-            <div><label>DOCTORS ON-DUTY</label><strong>42 <small>/ 56</small></strong></div>
+            <div><label>DOCTORS ON-DUTY</label><strong>{totalDoctors}</strong></div>
             <span className="kpi-icon blue"><Icon>stethoscope</Icon></span>
           </div>
           <div className="kpi-foot"><span className="green-dot" /> 8 Wings Active <span className="right-note">6 on standby</span></div>
@@ -69,30 +163,79 @@ function Dashboard() {
             </div>
 
             <div className="queue-tabs">
-              <button className="active">All Appointments (148)</button>
-              <button>In Consultation (38)</button>
-              <button>Lab Pending (22)</button>
-              <button>Completed (84)</button>
+              <button className="active">
+                All Appointments ({appointments.length})
+              </button>
+
+              <button>
+                In Consultation ({inConsultationCount})
+              </button>
+
+              <button>
+                Lab Pending ({pendingCount})
+              </button>
+
+              <button>
+                Completed ({completedCount})
+              </button>
             </div>
 
             <div className="table-scroll">
               <table className="queue-table">
                 <thead><tr><th>Patient Information</th><th>Physician &amp; Dept</th><th>Time Slot</th><th>Clinical Status</th><th>Actions</th></tr></thead>
+
                 <tbody>
-                  {appointments.map((p) => (
+                  {appointments.map((p) => {
+                    const patient = p.patient
+                    const doctor = p.doctor
+
+                    const initials = patient?.name
+                      ? patient.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
+                      : 'NA'
+
+                    const tone = p.status?.toLowerCase() === 'completed' ? 'green' : 'muted'
+
+                    return (
                     <tr key={p.id}>
-                      <td><div className="patient-cell"><span className={`patient-avatar ${p.tone}`}>{p.initials}</span><div><b>{p.name}</b><small>{p.age} <em>•</em> {p.id}</small></div></div></td>
-                      <td><b>{p.doctor}</b><small>{p.dept}</small></td>
-                      <td><b>{p.time}</b><small>Today's schedule</small></td>
-                      <td><span className={`status ${p.tone}`}>{p.status}</span></td>
+                      <td>
+                        <div className="patient-cell">
+                          <span className={`patient-avatar ${tone}`}>{initials}</span>
+                          <div>
+                            <b>{patient?.name || 'Unknown Patient'}</b>
+                            <small>
+                              {patient?.age}y • {patient?.gender} • {patient?.medicalRecordNumber}
+                            </small>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <b>
+                          Dr. {doctor?.firstName || ''} {doctor?.lastName || ''}
+                        </b>
+                        <small>{doctor?.department || 'N/A'}</small>
+                      </td>
+                      <td>
+                        <b>{p.appointmentTime || 'N/A'}</b>
+                        <small>Today's schedule</small>
+                      </td>
+                      <td>
+                        <span className={`status ${tone}`}>
+                          {p.status || 'Confirmed'}
+                        </span>
+                      </td>
                       <td><div className="row-actions"><button>EMR</button><button>View</button></div></td>
                     </tr>
-                  ))}
+                  )})}
                 </tbody>
               </table>
             </div>
 
-            <div className="table-footer"><span>Showing 5 of 148 patient consultations</span><span>‹ &nbsp; 1 / 30 &nbsp; ›</span></div>
+            <div className="table-footer">
+              <span>
+                Showing {appointments.length} of {appointments.length} patient consultations
+              </span>
+              <span>‹ &nbsp; 1 / 1 &nbsp; ›</span>
+            </div>
           </article>
 
           <article className="panel chart-panel">
@@ -125,14 +268,33 @@ function Dashboard() {
           </article>
 
           <article className="panel occupancy-panel">
-            <div className="panel-heading"><div><h2>Ward &amp; Bed Occupancy</h2><p>Capacity utilization across facility</p></div><b className="occupancy-total">142/194</b></div>
+            <div className="panel-heading"><div><h2>Ward &amp; Bed Occupancy</h2><p>Capacity utilization across facility</p></div><b className="occupancy-total">
+              {occupiedBedCount}/{totalBedCount}</b>
+            </div>
             <div className="ward-list">
-              {wards.map((w) => (
+              {wards.map((w) => {
+                const wardBeds = beds.filter(
+                    bed => bed.ward?.id === w.id
+                )
+
+                const occupied = wardBeds.filter(
+                    bed => bed.status === 'OCCUPIED'
+                ).length
+
+                const total = w.totalBeds || wardBeds.length
+
+                const pct = total > 0
+                    ? Math.round((occupied / total) * 100)
+                    : 0
+
+
+                return (
                 <div className="ward" key={w.name}>
-                  <div><b>{w.name}</b><strong>{w.pct}% <small>({w.count})</small></strong></div>
-                  <div className="progress"><i className={w.color} style={{width:`${w.pct}%`}} /></div>
-                </div>
-              ))}
+                  <div><b>{w.name}</b><strong>{pct}% <small>({occupied}/{total})</small></strong></div>
+                  <div className="progress"><i className={w.color} style={{width:`${pct}%`}} /></div>
+                  </div>
+                )
+            })}
             </div>
             <div className="beds-cleared"><Icon>meeting_room</Icon><span>Beds Cleared Today: <b>18</b></span><a href="#billing">View wards →</a></div>
           </article>
