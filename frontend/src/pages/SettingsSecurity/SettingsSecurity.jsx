@@ -35,32 +35,41 @@ function SettingsSecurity() {
             })
     }, [])
 
-    const [auditLogs, setAuditLogs] = useState([
-        {
-            id: 1,
-            action: 'User Login',
-            user: 'Dr. Sarah Jenkins, MD',
-            details: 'Successfully logged in using Hardware Key',
-            time: 'Just now',
-            status: 'Success'
-        },
-        {
-            id: 2,
-            action: 'MFA Verification',
-            user: 'Marcus Webb, BSN, RN',
-            details: 'Biometric authentication completed',
-            time: '18 minutes ago',
-            status: 'Success'
-        },
-        {
-            id: 3,
-            action: 'Password Reset',
-            user: 'James Wilson, PharmD',
-            details: 'Password reset requested',
-            time: '1 hour ago',
-            status: 'Pending'
+    useEffect(() => {
+        fetch('http://localhost:8080/api/audit-logs')
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Failed to fetch audit logs')
+                }
+                return response.json()
+            })
+            .then(data => {
+                setAuditLogs(data)
+            })
+            .catch(error => {
+                console.error('Error fetching audit logs:', error)
+            })
+    }, [])
+
+    const [auditLogs, setAuditLogs] = useState([])
+
+    const saveAuditLog = async (logData) => {
+        const response = await fetch('http://localhost:8080/api/audit-logs', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(logData)
+        })
+
+        if (!response.ok) {
+            throw new Error('Failed to save audit log')
         }
-    ])
+
+        const savedLog = await response.json()
+
+        setAuditLogs(previous => [...previous, savedLog])
+    }
 
     const [securityPolicies, setSecurityPolicies] = useState({
         mfaEnabled: true,
@@ -151,6 +160,13 @@ function SettingsSecurity() {
 
             const savedUser = await response.json()
 
+            await saveAuditLog({
+                action: 'User Created',
+                username: 'Admin User',
+                details: `New user account created: ${savedUser.fullName}`,
+                status: 'Success'
+            })
+
             const formattedUser = {
                 ...savedUser,
                 name: savedUser.fullName,
@@ -221,6 +237,13 @@ function SettingsSecurity() {
             }
 
             const updatedUser = await response.json()
+
+            await saveAuditLog({
+                action: 'User Updated',
+                username: 'Admin User',
+                details: `User account updated: ${updatedUser.fullName}`,
+                status: 'Success'
+            })
 
             const formattedUser = {
                 ...updatedUser,
@@ -642,11 +665,11 @@ function SettingsSecurity() {
                         {auditLogs.map(log => (
                             <div key={log.id}>
                                 <strong>
-                                    {log.time} — {log.action}
+                                    {new Date(log.timestamp).toLocaleString()} — {log.action}
                                 </strong>
 
                                 <span>
-                                    {log.user} · {log.details}
+                                    {log.username} · {log.details}
                                 </span>
 
                                 <span className={`security-status ${log.status.toLowerCase()}`}>
@@ -662,9 +685,7 @@ function SettingsSecurity() {
                         )}
                     </div>
 
-                    <p className="security-demo-note">
-                        Demo audit records only. Production audit logging must be securely stored on the backend.
-                    </p>
+                    
                 </div>
             )}
 

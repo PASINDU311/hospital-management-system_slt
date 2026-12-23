@@ -72,6 +72,8 @@ public class DoctorService {
         return savedDoctor;
     }
 
+
+    @Transactional
     public Doctor updateDoctor(Long id, Doctor updatedDoctor) {
 
         Doctor existingDoctor = getDoctorById(id);
@@ -92,6 +94,7 @@ public class DoctorService {
 
         existingDoctor.setFirstName(updatedDoctor.getFirstName());
         existingDoctor.setLastName(updatedDoctor.getLastName());
+        String oldEmail = existingDoctor.getEmail();
         existingDoctor.setEmail(updatedDoctor.getEmail());
         existingDoctor.setPhone(updatedDoctor.getPhone());
         existingDoctor.setGender(updatedDoctor.getGender());
@@ -104,11 +107,32 @@ public class DoctorService {
         existingDoctor.setConsultationFee(updatedDoctor.getConsultationFee());
         existingDoctor.setAddress(updatedDoctor.getAddress());
 
+        SystemUser systemUser = systemUserRepository
+                .findByEmail(oldEmail)
+                .orElse(null);
+
+        if (systemUser != null) {
+            systemUser.setFullName(
+                    existingDoctor.getFirstName() + " " + existingDoctor.getLastName()
+            );
+            systemUser.setEmail(existingDoctor.getEmail());
+            systemUser.setDepartment(existingDoctor.getDepartment());
+            systemUser.setPhone(existingDoctor.getPhone());
+            systemUser.setJobTitle(existingDoctor.getSpecialization());
+
+            systemUserRepository.save(systemUser);
+        }
+
         return doctorRepository.save(existingDoctor);
     }
 
+    @Transactional
     public void deleteDoctor(Long id) {
         Doctor doctor = getDoctorById(id);
+
+        systemUserRepository.findByEmail(doctor.getEmail())
+                .ifPresent(systemUserRepository::delete);
+
         doctorRepository.delete(doctor);
     }
 }
