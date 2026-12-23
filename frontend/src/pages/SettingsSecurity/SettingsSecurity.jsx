@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect } from 'react'
 import './SettingsSecurity.css'
+import { api } from '../../services/api'
 
 function SettingsSecurity() {
     const [activeTab, setActiveTab] = useState('users')
@@ -12,13 +13,7 @@ function SettingsSecurity() {
     const [users, setUsers] = useState([])
 
     useEffect(() => {
-        fetch('http://localhost:8080/api/system-users')
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error('Failed to fetch users')
-                }
-                return response.json()
-            })
+        api.get('/system-users')
             .then(data => {
                 const formattedUsers = data.map(user => ({
                     ...user,
@@ -36,14 +31,9 @@ function SettingsSecurity() {
     }, [])
 
     useEffect(() => {
-        fetch('http://localhost:8080/api/audit-logs')
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error('Failed to fetch audit logs')
-                }
-                return response.json()
-            })
+        api.get('/audit-logs')
             .then(data => {
+                console.log('Audit logs fetched:', data)
                 setAuditLogs(data)
             })
             .catch(error => {
@@ -54,21 +44,16 @@ function SettingsSecurity() {
     const [auditLogs, setAuditLogs] = useState([])
 
     const saveAuditLog = async (logData) => {
-        const response = await fetch('http://localhost:8080/api/audit-logs', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(logData)
-        })
+        try {
+            const savedLog = await api.post('/audit-logs', logData)
 
-        if (!response.ok) {
-            throw new Error('Failed to save audit log')
+            setAuditLogs(previous => [...previous, savedLog])
+
+            console.log('Audit log saved:', savedLog)
+        } catch (error) {
+            console.error('Failed to save audit log:', error)
+            alert('Failed to save audit log: ' + error.message)
         }
-
-        const savedLog = await response.json()
-
-        setAuditLogs(previous => [...previous, savedLog])
     }
 
     const [securityPolicies, setSecurityPolicies] = useState({
@@ -105,7 +90,15 @@ function SettingsSecurity() {
     })
 
     const departments = ['Surgery', 'ICU', 'Pharmacy', 'Laboratory', 'Billing', 'Cardiology', 'Emergency']
-    const roles = [...new Set(users.map(user => user.role))]
+    const roles = [
+        'Administrator',
+        'Doctor',
+        'Nurse',
+        'Receptionist',
+        'Laboratory Staff',
+        'Pharmacist',
+        'Billing Staff'
+    ]
 
     const filteredUsers = users.filter(user => {
         const matchesSearch =
@@ -148,19 +141,7 @@ function SettingsSecurity() {
         }
 
         try {
-            const response = await fetch('http://localhost:8080/api/system-users', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(userData)
-            })
-
-            if (!response.ok) {
-                throw new Error('Failed to create user')
-            }
-
-            const savedUser = await response.json()
+            const savedUser = await api.post('/system-users', userData)
 
             await saveAuditLog({
                 action: 'User Created',
@@ -224,22 +205,10 @@ function SettingsSecurity() {
         }
 
         try {
-            const response = await fetch(
-                `http://localhost:8080/api/system-users/${editUser.id}`,
-                {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(userData)
-                }
+            const updatedUser = await api.put(
+                `/system-users/${editUser.id}`,
+                userData
             )
-
-            if (!response.ok) {
-                throw new Error('Failed to update user')
-            }
-
-            const updatedUser = await response.json()
 
             await saveAuditLog({
                 action: 'User Updated',
@@ -283,16 +252,7 @@ function SettingsSecurity() {
         if (!confirmDelete) return
 
         try {
-            const response = await fetch(
-                `http://localhost:8080/api/system-users/${id}`,
-                {
-                    method: 'DELETE'
-                }
-            )
-
-            if (!response.ok) {
-                throw new Error('Failed to delete user')
-            }
+            await api.delete(`/system-users/${id}`)
 
             setUsers(previous =>
                 previous.filter(user => user.id !== id)
@@ -366,22 +326,10 @@ function SettingsSecurity() {
         }
 
         try {
-            const response = await fetch(
-                `http://localhost:8080/api/system-users/${id}`,
-                {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(userData)
-                }
+            const updatedUser = await api.put(
+                `/system-users/${id}`,
+                userData
             )
-
-            if (!response.ok) {
-                throw new Error('Failed to update user status')
-            }
-
-            const updatedUser = await response.json()
 
             const formattedUser = {
                 ...updatedUser,

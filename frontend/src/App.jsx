@@ -14,18 +14,28 @@ import Login from './pages/Login/Login'
 
 function App() {
   const [activePage, setActivePage] = useState('dashboard')
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [loggedInUser, setLoggedInUser] = useState(null)
+  const [isAuthenticated, setIsAuthenticated] = useState(
+      !!localStorage.getItem('token')
+  )
+  const [loggedInUser, setLoggedInUser] = useState(() => {
+      const savedUser = localStorage.getItem('user')
+      return savedUser ? JSON.parse(savedUser) : null
+  })
 
   const handleLogin = (userData) => {
-    setLoggedInUser(userData)
-    setIsAuthenticated(true)
+      localStorage.setItem('token', userData.token)
+      localStorage.setItem('user', JSON.stringify(userData))
+
+      setLoggedInUser(userData)
+      setIsAuthenticated(true)
   }
 
   const handleLogout = () => {
-    setIsAuthenticated(false)
-    setLoggedInUser(null)
-    setActivePage('dashboard')
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      setIsAuthenticated(false)
+      setLoggedInUser(null)
+      setActivePage('dashboard')
   }
 
     if (!isAuthenticated) {

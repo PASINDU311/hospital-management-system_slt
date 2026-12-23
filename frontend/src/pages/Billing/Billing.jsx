@@ -1,6 +1,7 @@
 
 import React from 'react'
 import './Billing.css'
+import { api } from '../../services/api'
 
 function Billing() {
     const [activeView, setActiveView] = React.useState('matrix')
@@ -56,26 +57,14 @@ function Billing() {
             setInvoiceLoading(true)
             setInvoiceError('')
 
-            const response = await fetch(
-                `http://localhost:8080/api/admissions/${admissionId}/billing/breakdown`
+            const data = await api.get(
+                `/admissions/${admissionId}/billing/breakdown`
             )
-
-            if (!response.ok) {
-                throw new Error('Failed to fetch invoice breakdown')
-            }
-
-            const data = await response.json()
             setInvoiceBreakdown(data)
 
-            const paymentsResponse = await fetch(
-                `http://localhost:8080/api/admissions/${admissionId}/payments`
+            const payments = await api.get(
+                `/admissions/${admissionId}/payments`
             )
-
-            if (!paymentsResponse.ok) {
-                throw new Error('Failed to fetch payment history')
-            }
-
-            const payments = await paymentsResponse.json()
 
             setPaymentHistory(
                 payments.map(payment => ({
@@ -190,13 +179,7 @@ function Billing() {
     
     const fetchAdmissions = async () => {
         try {
-            const response = await fetch('http://localhost:8080/api/admissions')
-
-            if (!response.ok) {
-                throw new Error('Failed to fetch admissions')
-            }
-
-            const data = await response.json()
+            const data = await api.get('/admissions')
 
             const admittedList = data.filter(
                 (admission) => admission.status === 'ADMITTED'
@@ -208,26 +191,14 @@ function Billing() {
                     let totalPaid = 0
 
                     try {
-                        const billingResponse = await fetch(
-                            `http://localhost:8080/api/admissions/${admission.id}/billing/breakdown`
+                        const billingData = await api.get(
+                            `/admissions/${admission.id}/billing/breakdown`
                         )
-
-                        if (!billingResponse.ok) {
-                            throw new Error('Failed to fetch billing breakdown')
-                        }
-
-                        const billingData = await billingResponse.json()
                         totalCharges = Number(billingData.totalAmount || 0)
 
-                        const paymentsResponse = await fetch(
-                            `http://localhost:8080/api/admissions/${admission.id}/payments`
+                        const payments = await api.get(
+                            `/admissions/${admission.id}/payments`
                         )
-
-                        if (!paymentsResponse.ok) {
-                            throw new Error('Failed to fetch payments')
-                        }
-
-                        const payments = await paymentsResponse.json()
 
                         totalPaid = payments.reduce(
                             (total, payment) => total + Number(payment.amount || 0),
@@ -300,15 +271,8 @@ function Billing() {
 
     const fetchInvoicePatientDetails = async (patientId) => {
         try {
-            const response = await fetch(
-                `http://localhost:8080/api/patients/${patientId}`
-            )
+            const data = await api.get(`/patients/${patientId}`)
 
-            if (!response.ok) {
-                throw new Error('Failed to fetch patient details')
-            }
-
-            const data = await response.json()
             setInvoicePatientDetails(data)
             return data
 
@@ -319,35 +283,19 @@ function Billing() {
     }
 
     const fetchBeds = async () => {
-            try {
-                const response = await fetch('http://localhost:8080/api/beds')
-
-                if (!response.ok) {
-                    throw new Error('Failed to fetch beds')
-                }
-
-                const data = await response.json()
-                setBeds(data)
-
-            } catch (error) {
-                console.error('Error fetching beds:', error)
-            }
+        try {
+            const data = await api.get('/beds')
+            setBeds(data)
+        } catch (error) {
+            console.error('Error fetching beds:', error)
+        }
     }
 
     React.useEffect(() => {
         const fetchPatients = async () => {
             try {
-                const response = await fetch('http://localhost:8080/api/patients')
-
-                if (!response.ok) {
-                    throw new Error('Failed to fetch patients')
-                }
-
-                const data = await response.json()
+                const data = await api.get('/patients')
                 setRegisteredPatients(data)
-
-                
-
             } catch (error) {
                 console.error('Error fetching patients:', error)
             }
@@ -355,27 +303,15 @@ function Billing() {
 
         const fetchDoctors = async () => {
             try {
-                const response = await fetch('http://localhost:8080/api/doctors')
-
-                if (!response.ok) {
-                    throw new Error('Failed to fetch doctors')
-                }
-
-                const data = await response.json()
-
+                const data = await api.get('/doctors')
                 setRegisteredDoctors(data)
-
             } catch (error) {
                 console.error('Error fetching doctors:', error)
             }
         }
         const fetchWards = async () => {
             try {
-                const response = await fetch('http://localhost:8080/api/wards')
-                if (!response.ok) {
-                    throw new Error('Failed to fetch wards')
-                }
-                const data = await response.json()
+                const data = await api.get('/wards')
                 setWards(data)
             } catch (error) {
                 console.error('Error fetching wards:', error)
@@ -699,26 +635,14 @@ function Billing() {
             try {
                 setIsPaymentSubmitting(true)
 
-                const response = await fetch(
-                    `http://localhost:8080/api/admissions/${selectedInvoiceAdmissionId}/payments`,
+                const savedPayment = await api.post(
+                    `/admissions/${selectedInvoiceAdmissionId}/payments`,
                     {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify({
-                            amount: amount,
-                            method: paymentForm.method,
-                            reference: paymentForm.reference
-                        })
+                        amount: amount,
+                        method: paymentForm.method,
+                        reference: paymentForm.reference
                     }
                 )
-
-                if (!response.ok) {
-                    throw new Error('Failed to save payment.')
-                }
-
-                const savedPayment = await response.json()
 
                 setInvoicePayment(previous => ({
                     paidAmount: previous.paidAmount + amount,

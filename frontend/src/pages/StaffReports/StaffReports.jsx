@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { api } from '../../services/api'
 import './StaffReports.css'
 import EnterpriseAnalytics from './EnterpriseAnalytics'
 
@@ -32,23 +33,19 @@ function StaffReports() {
     useEffect(() => {
         const fetchStaffData = async () => {
             try {
-                const [staffResponse, doctorResponse, attendanceResponse, leaveResponse, departmentResponse] = await Promise.all([
-                    fetch('http://localhost:8080/api/staff'),
-                    fetch('http://localhost:8080/api/doctors'),
-                    fetch('http://localhost:8080/api/attendance'),
-                    fetch('http://localhost:8080/api/leave-requests'),
-                    fetch('http://localhost:8080/api/departments')
+                const [
+                    staffData,
+                    doctorData,
+                    attendanceData,
+                    leaveData,
+                    departmentData
+                ] = await Promise.all([
+                    api.get('/staff'),
+                    api.get('/doctors'),
+                    api.get('/attendance'),
+                    api.get('/leave-requests'),
+                    api.get('/departments')
                 ])
-
-                if (!staffResponse.ok || !doctorResponse.ok || !attendanceResponse.ok || !leaveResponse.ok || !departmentResponse.ok) {
-                    throw new Error('Failed to fetch staff, doctors or attendance')
-                }
-
-                const staffData = await staffResponse.json()
-                const doctorData = await doctorResponse.json()
-                const attendanceData = await attendanceResponse.json()
-                const leaveData = await leaveResponse.json()
-                const departmentData = await departmentResponse.json()
 
                 const formattedStaff = staffData.map(staff => ({
                     id: `EMP-${staff.id}`,
@@ -63,7 +60,6 @@ function StaffReports() {
                     color: 'teal'
                 }))
 
-                
                 const formattedDoctors = doctorData.map(doctor => ({
                     id: `DOC-${doctor.id}`,
                     initials: `${doctor.firstName[0]}${doctor.lastName[0]}`.toUpperCase(),
@@ -94,7 +90,6 @@ function StaffReports() {
                 setLeaveRequests(leaveData)
                 setDepartmentRecords(departmentData)
                 setDepartments(departmentData.map(department => department.name))
-
 
                 const allStaff = [...formattedDoctors, ...formattedStaff]
                 setRegisteredStaff(allStaff)

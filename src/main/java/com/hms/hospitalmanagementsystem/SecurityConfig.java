@@ -29,6 +29,14 @@ public class SecurityConfig {
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/login").permitAll()
+                .requestMatchers(
+                    "/api/doctors/**",
+                    "/api/beds/**",
+                    "/api/wards/**",
+                    "/api/patients/**",
+                    "/api/admissions/**"
+                ).hasAnyRole("Administrator", "Doctor")
+
                 .anyRequest().authenticated()
             )
             .addFilterBefore(

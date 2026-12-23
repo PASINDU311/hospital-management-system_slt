@@ -47,6 +47,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     && SecurityContextHolder.getContext().getAuthentication() == null) {
 
                 String role = jwtService.extractRole(token);
+                System.out.println("JWT ROLE: " + role);
 
                 var authentication = new UsernamePasswordAuthenticationToken(
                         email,

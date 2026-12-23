@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
+import { api } from '../../services/api'
 import './Dashboard.css'
-
-
 
 
 
@@ -49,17 +48,11 @@ function Dashboard() {
   const [activeTab, setActiveTab] = useState('all')
 
   useEffect(() => {
-      fetch('http://localhost:8080/api/payments')
-          .then(response => {
-              if (!response.ok) {
-                  throw new Error('Failed to fetch payments')
-              }
-              return response.json()
-          })
+      api.get('/payments')
           .then(data => {
-            setPayments(data)
+              setPayments(data)
 
-            const now = new Date()
+              const now = new Date()
               const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 
               const revenue = data
@@ -74,13 +67,7 @@ function Dashboard() {
   }, [])
 
   useEffect(() => {
-      fetch('http://localhost:8080/api/patients')
-          .then(response => {
-              if (!response.ok) {
-                  throw new Error('Failed to fetch patients')
-              }
-              return response.json()
-          })
+      api.get('/patients')
           .then(data => {
               setTotalPatients(data.length)
           })
@@ -91,13 +78,7 @@ function Dashboard() {
   useEffect(() => {
       const today = new Date().toISOString().split('T')[0]
 
-      fetch(`http://localhost:8080/api/appointments/date/${today}`)
-          .then(response => {
-              if (!response.ok) {
-                  throw new Error('Failed to fetch appointments')
-              }
-              return response.json()
-          })
+      api.get(`/appointments/date/${today}`)
           .then(data => {
               setTodayAppointments(data.length)
               setAppointments(data)
@@ -107,28 +88,17 @@ function Dashboard() {
           })
   }, [])
   useEffect(() => {
-      fetch('http://localhost:8080/api/doctors')
-          .then(response => {
-              if (!response.ok) {
-                  throw new Error('Failed to fetch doctors')
-              }
-              return response.json()
-          })
+      api.get('/doctors')
           .then(data => {
               setTotalDoctors(data.length)
           })
           .catch(error => {
               console.error('Error fetching doctors:', error)
+              console.error('Doctor API error:', error)
           })
   }, [])
   useEffect(() => {
-      fetch('http://localhost:8080/api/wards')
-          .then(response => {
-              if (!response.ok) {
-                  throw new Error('Failed to fetch wards')
-              }
-              return response.json()
-          })
+      api.get('/wards')
           .then(data => {
               setWards(data)
           })
@@ -137,29 +107,17 @@ function Dashboard() {
           })
   }, [])
   useEffect(() => {
-      fetch('http://localhost:8080/api/beds')
-          .then(response => {
-              if (!response.ok) {
-                  throw new Error('Failed to fetch beds')
-              }
-              return response.json()
-          })
+      api.get('/beds')
           .then(data => {
               setBeds(data)
           })
           .catch(error => {
               console.error('Error fetching beds:', error)
           })
-    }, [])
+  }, [])
 
     useEffect(() => {
-        fetch('http://localhost:8080/api/admissions')
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error('Failed to fetch admissions')
-                }
-                return response.json()
-            })
+        api.get('/admissions')
             .then(data => {
                 setAdmissions(data)
             })
