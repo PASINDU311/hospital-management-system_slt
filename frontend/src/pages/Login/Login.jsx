@@ -61,7 +61,8 @@ function Login({ onLogin }) {
         setErrorKey((k) => k + 1) // re-triggers the shake animation
     }
 
-    const handleSubmit = (e) => {
+    
+    const handleSubmit = async (e) => {
         e.preventDefault()
         setError('')
 
@@ -71,12 +72,41 @@ function Login({ onLogin }) {
         }
 
         setLoading(true)
-        timers.current.push(
-            setTimeout(() => {
-                onLogin({ email, department, shift })
-            }, 1100)
-        )
+
+        try {
+            const response = await fetch('http://localhost:8080/api/auth/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    email: email.trim(),
+                    password
+                })
+            })
+
+            if (!response.ok) {
+                showError('Invalid email or password.')
+                return
+            }
+
+            const data = await response.json()
+
+            localStorage.setItem('token', data.token)
+
+            onLogin({
+                ...data,
+                department,
+                shift
+            })
+
+        } catch (error) {
+            showError('Unable to connect to the server.')
+        } finally {
+            setLoading(false)
+        }
     }
+
 
     const handleScan = () => {
         if (scanning) return

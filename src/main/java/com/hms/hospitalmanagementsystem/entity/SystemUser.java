@@ -2,6 +2,7 @@ package com.hms.hospitalmanagementsystem.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 @Entity
 @Table(name = "system_users")
@@ -17,6 +18,10 @@ public class SystemUser {
 
     @Column(nullable = false, unique = true)
     private String email;
+
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @Column(nullable = false)
+    private String password;
 
     private String department;
 

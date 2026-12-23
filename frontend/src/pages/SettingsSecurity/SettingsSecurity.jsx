@@ -95,6 +95,7 @@ function SettingsSecurity() {
     const [newUser, setNewUser] = useState({
         name: '',
         email: '',
+        password: '',
         department: 'Surgery',
         role: 'Doctor',
         employeeId: '',
@@ -134,6 +135,7 @@ function SettingsSecurity() {
         const userData = {
             fullName: newUser.name,
             email: newUser.email,
+            password: newUser.password,
             department: newUser.department,
             employeeId: newUser.employeeId,
             jobTitle: newUser.jobTitle,
@@ -180,6 +182,7 @@ function SettingsSecurity() {
             setNewUser({
                 name: '',
                 email: '',
+                password: '',
                 department: 'Surgery',
                 role: 'Doctor',
                 employeeId: '',
@@ -979,6 +982,19 @@ function SettingsSecurity() {
                             value={newUser.email}
                             onChange={e => setNewUser({ ...newUser, email: e.target.value })}
                             placeholder="name@hospital.lk"
+                        />
+
+                        <label>Password</label>
+                        <input
+                            type="password"
+                            required
+                            minLength={8}
+                            value={newUser.password}
+                            onChange={e => setNewUser({
+                                ...newUser,
+                                password: e.target.value
+                            })}
+                            placeholder="Enter a secure password"
                         />
 
 
